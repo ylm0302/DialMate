@@ -12,6 +12,10 @@
 ![Version](https://img.shields.io/badge/Version-5.6.29-orange)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
+<br/>
+
+<img src="assets/screenshot-settings.jpg" alt="DialMate 来电伴侣真机截图（设置主页、双行状态栏时间与实时网速）" width="320"/>
+
 </div>
 
 ---
