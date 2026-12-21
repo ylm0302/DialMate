@@ -1,0 +1,12 @@
+# Theos build artifacts
+.theos/
+obj/
+packages/
+*.deb
+*.dSYM/
+
+# macOS
+.DS_Store
+._*
+*.swp
+*~

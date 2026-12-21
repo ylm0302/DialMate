@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>拨号号码匹配</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>通讯录匹配与 T9 拼音</string>
+			<key>footerText</key>
+			<string>支持完整号码优先、前缀就地补全，以及 2~6 位数字按联系人姓名简拼/全拼 T9 搜索。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>isShowT9</string>
+			<key>label</key>
+			<string>启用号码匹配与 T9 拼音</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>按键反馈</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>isDialerVibration</string>
+			<key>label</key>
+			<string>拨号按键触感</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>isDialerMute</string>
+			<key>label</key>
+			<string>拨号按键静音</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+		</dict>
+	</array>
+</dict>
+</plist>

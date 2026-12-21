@@ -1,0 +1,52 @@
+#!/bin/sh
+# Migrate legacy recordings from /var/mobile/Documents/DialMate/Recordings to sandbox-readable /var/mobile/Media/Recordings/DialMate
+OLD_DIR="/var/mobile/Documents/DialMate/Recordings"
+NEW_DIR="/var/mobile/Media/Recordings/DialMate"
+if [ -d "/rootfs/var/mobile/Media" ]; then
+    OLD_DIR="/rootfs/var/mobile/Documents/DialMate/Recordings"
+    NEW_DIR="/rootfs/var/mobile/Media/Recordings/DialMate"
+fi
+mkdir -p "$NEW_DIR" 2>/dev/null || true
+chown 501:501 "$NEW_DIR" 2>/dev/null || true
+chmod 0777 "$NEW_DIR" 2>/dev/null || true
+if [ -d "$OLD_DIR" ]; then
+    for f in "$OLD_DIR"/*.mp3 "$OLD_DIR"/*.wav "$OLD_DIR"/recordings.plist; do
+        [ -f "$f" ] || continue
+        base="$(basename "$f")"
+        if [ ! -f "$NEW_DIR/$base" ]; then
+            cp -p "$f" "$NEW_DIR/$base" 2>/dev/null || true
+            chown 501:501 "$NEW_DIR/$base" 2>/dev/null || true
+            chmod 0666 "$NEW_DIR/$base" 2>/dev/null || true
+        fi
+    done
+fi
+# Ensure preference file is readable by sandboxed system apps (InCallService / MobilePhone)
+for pref in /var/mobile/Library/Preferences/com.axs.dialmate.plist \
+            /var/jb/var/mobile/Library/Preferences/com.axs.dialmate.plist; do
+    [ -f "$pref" ] && chmod 0644 "$pref" 2>/dev/null || true
+done
+
+PLIST=""
+for p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
+         /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
+    if [ -f "$p" ]; then
+        PLIST="$p"
+        break
+    fi
+done
+if [ -n "$PLIST" ]; then
+    chown root:wheel "$PLIST" 2>/dev/null || true
+    chmod 0644 "$PLIST" 2>/dev/null || true
+    launchctl unload "$PLIST" 2>/dev/null || true
+    launchctl load -w "$PLIST" 2>/dev/null || true
+fi
+
+if [ "$1" = configure ]; then
+    # 让 launchd 重新载入包含新模块的进程。
+    launchctl kickstart -k system/com.apple.thermalmonitord 2>/dev/null || killall -TERM thermalmonitord 2>/dev/null || true
+    launchctl kickstart -k user/foreground/com.apple.managedconfiguration.profiled 2>/dev/null || \
+        launchctl kickstart -k system/com.apple.managedconfiguration.profiled 2>/dev/null || true
+    launchctl kickstart -k user/foreground/com.apple.DragUI.druid 2>/dev/null || \
+        launchctl kickstart -k system/com.apple.DragUI.druid 2>/dev/null || true
+fi
+exit 0

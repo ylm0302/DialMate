@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>platform-application</key>
+	<true/>
+	<key>com.apple.private.security.container-required</key>
+	<false/>
+	<key>com.apple.coreaudio.CanTapTelephony</key>
+	<true/>
+	<key>com.apple.coreaudio.app-tap</key>
+	<true/>
+	<key>com.apple.coreaudio.private.SystemWideTap</key>
+	<true/>
+	<key>com.apple.coreaudio.CanRecordWithoutSessionActivation</key>
+	<true/>
+	<key>com.apple.audio.allows.mix.to.uplink</key>
+	<true/>
+	<key>com.apple.private.coreaudio.borrowaudiosession.allow</key>
+	<true/>
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<key>com.apple.private.tcc.allow</key>
+	<array>
+		<string>kTCCServiceMicrophone</string>
+	</array>
+	<key>com.apple.telephonyutilities.callservicesd</key>
+	<array>
+		<string>access-calls</string>
+	</array>
+</dict>
+</plist>

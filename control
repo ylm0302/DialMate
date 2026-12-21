@@ -1,0 +1,11 @@
+Package: com.axs.dialmate
+Name: 来电伴侣
+Version: 5.6.29
+Architecture: iphoneos-arm64e
+Description: iOS 16 原生拨号 T9 拼音补全、全号段/通话记录归属地、三档振动、来电拦截、状态栏网速电池与桌面系统增强
+Maintainer: Axs
+Author: Axs
+Section: Axs-Tweaks
+Depends: firmware (>= 16.0), preferenceloader, mobilesubstrate
+Icon: https://axs66.github.io/pro/icon/dialmate.png
+Sileodepiction: https://axs66.github.io/pro/sileodepiction/dialmate/js.json

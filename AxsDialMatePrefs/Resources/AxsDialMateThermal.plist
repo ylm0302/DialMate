@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>性能与温控</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>温控策略</string>
+			<key>footerText</key>
+			<string>四个开关独立生效。温度读数缺失、热状态严重或电池偏热时，系统按原有策略处理。第三项仅隐藏电池页中“温度异常曾暂停充电”历史提示，不影响实时暂停、高温警告和电池健康建议。第四项在负载时放开 thermalmonitord 的 CPU/整机功率上限（100%），空闲仍由系统正常降频。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isThermalCPUProtection</string>
+			<key>label</key>
+			<string>CPU 防降频</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isThermalBrightnessProtection</string>
+			<key>label</key>
+			<string>屏幕防降亮度</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isThermalAdviceHidden</string>
+			<key>label</key>
+			<string>屏蔽非紧急高温提醒</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isThermalCPUPowerUnlock</string>
+			<key>label</key>
+			<string>解除 CPU 功率上限（满血放行）</string>
+		</dict>
+	</array>
+</dict>
+</plist>

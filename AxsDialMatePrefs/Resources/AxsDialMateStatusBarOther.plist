@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>CPU 频率与运营商</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>CPU 频率</string>
+			<key>footerText</key>
+			<string>显示最近一次采样中性能核心实际驻留的最高频率；无可用频率数据时显示 CPU —。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isShowCPUFrequency</string>
+			<key>label</key>
+			<string>状态栏显示 CPU 频率</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>AxsDialMateSliderCell</string>
+			<key>default</key>
+			<real>12</real>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>cpuFrequencyPosX</string>
+			<key>label</key>
+			<string>CPU 频率水平坐标 X</string>
+			<key>min</key>
+			<real>0</real>
+			<key>max</key>
+			<real>380</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>AxsDialMateSliderCell</string>
+			<key>default</key>
+			<real>38</real>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>cpuFrequencyPosY</string>
+			<key>label</key>
+			<string>CPU 频率垂直坐标 Y</string>
+			<key>min</key>
+			<real>0</real>
+			<key>max</key>
+			<real>80</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>运营商与网络标识</string>
+			<key>footerText</key>
+			<string>运营商文字留空即恢复系统默认；修改网络标识开启后可将 4G/LTE 等显示替换为自定义文本。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>CarrierName</string>
+			<key>label</key>
+			<string>自定义运营商</string>
+			<key>placeholder</key>
+			<string>留空恢复系统显示</string>
+			<key>noAutoCorrect</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isRep4GText</string>
+			<key>label</key>
+			<string>修改数据网络标识</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>5G</string>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>SignalText</string>
+			<key>label</key>
+			<string>网络标识文本</string>
+			<key>placeholder</key>
+			<string>如 5G、5G+、6G</string>
+			<key>noAutoCorrect</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>状态栏工具</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>axs_dialmate_previewStatusBar:</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>预览当前状态栏显示</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>axs_dialmate_resetCPUCoords:</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>重置 CPU 频率坐标</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>axs_dialmate_resetStatusBarCoords:</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>重置全部状态栏坐标</string>
+		</dict>
+	</array>
+</dict>
+</plist>

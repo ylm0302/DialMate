@@ -1,0 +1,8 @@
+#!/bin/sh
+for p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
+         /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
+    if [ -f "$p" ]; then
+        launchctl unload "$p" 2>/dev/null || true
+    fi
+done
+exit 0

@@ -1,0 +1,13 @@
+#!/bin/sh
+
+case "$1" in
+    remove|purge)
+        # 卸载后由 launchd 重新启动服务并释放旧模块。
+        launchctl kickstart -k system/com.apple.thermalmonitord 2>/dev/null || killall -TERM thermalmonitord 2>/dev/null || true
+        launchctl kickstart -k user/foreground/com.apple.managedconfiguration.profiled 2>/dev/null || \
+            launchctl kickstart -k system/com.apple.managedconfiguration.profiled 2>/dev/null || true
+        launchctl kickstart -k user/foreground/com.apple.DragUI.druid 2>/dev/null || \
+            launchctl kickstart -k system/com.apple.DragUI.druid 2>/dev/null || true
+        ;;
+esac
+exit 0
