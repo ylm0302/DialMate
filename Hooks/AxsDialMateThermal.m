@@ -3,7 +3,7 @@
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <os/lock.h>
-#import <stdatomic.h>
+#import <pthread.h>
 #import <substrate.h>
 #import <time.h>
 
@@ -33,7 +33,11 @@ static void (*axs_dialmate_originalPausedCharging)(id, SEL, id, id, id, id);
 - (void)setProperty:(id)value forKey:(NSString *)key;
 @end
 
-static _Atomic(uint64_t) AxsDialMateFreshBatterySample;
+static pthread_mutex_t AxsDialMateThermalSampleLock = PTHREAD_MUTEX_INITIALIZER;
+static uint32_t AxsDialMateBatteryService = 0;
+static uint64_t AxsDialMateLastSampleAt = 0;
+static BOOL AxsDialMateLastSampleSafe = NO;
+static const uint64_t AxsDialMateSampleCacheNS = 2 * NSEC_PER_SEC;
 
 static BOOL axs_dialmate_thermalOption(NSDictionary *settings, NSString *key) {
     return [settings[@"enabled"] isEqual:@YES] && [settings[key] isEqual:@YES];
@@ -43,7 +47,14 @@ static uint64_t axs_dialmate_thermalTime(void) {
     return clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
 }
 
-static double axs_dialmate_readThermalBatteryTemperature(void) {
+static void axs_dialmate_invalidateThermalSample(void) {
+    pthread_mutex_lock(&AxsDialMateThermalSampleLock);
+    AxsDialMateLastSampleAt = 0;
+    AxsDialMateLastSampleSafe = NO;
+    pthread_mutex_unlock(&AxsDialMateThermalSampleLock);
+}
+
+static double axs_dialmate_readThermalBatteryTemperatureLocked(void) {
     static CFMutableDictionaryRef (*matching)(const char *);
     static uint32_t (*serviceFor)(uint32_t, CFDictionaryRef);
     static CFTypeRef (*property)(uint32_t, CFStringRef, CFAllocatorRef, uint32_t);
@@ -58,38 +69,54 @@ static double axs_dialmate_readThermalBatteryTemperature(void) {
         release = dlsym(library, "IOObjectRelease");
     });
     if (!matching || !serviceFor || !property || !release) return NAN;
-    CFMutableDictionaryRef query = matching("AppleSmartBattery");
-    if (!query) return NAN;
-    uint32_t service = serviceFor(0, query);
-    if (!service) return NAN;
-    CFTypeRef value = property(service, CFSTR("Temperature"), NULL, 0);
-    release(service);
-    double temperature = NAN;
-    if (value) {
-        double raw = 0;
-        if (CFGetTypeID(value) == CFNumberGetTypeID() && CFNumberGetValue(value, kCFNumberDoubleType, &raw)) temperature = raw / 100.0;
-        CFRelease(value);
+
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (!AxsDialMateBatteryService) {
+            CFMutableDictionaryRef query = matching("AppleSmartBattery");
+            if (!query) return NAN;
+            AxsDialMateBatteryService = serviceFor(0, query);
+            if (!AxsDialMateBatteryService) return NAN;
+        }
+        CFTypeRef value = property(AxsDialMateBatteryService, CFSTR("Temperature"), NULL, 0);
+        if (value) {
+            double temperature = NAN;
+            double raw = 0;
+            if (CFGetTypeID(value) == CFNumberGetTypeID() &&
+                CFNumberGetValue(value, kCFNumberDoubleType, &raw)) {
+                temperature = raw / 100.0;
+            }
+            CFRelease(value);
+            return temperature;
+        }
+        // 句柄失效或服务重启时释放并重取一次，避免后续采样永久失败。
+        release(AxsDialMateBatteryService);
+        AxsDialMateBatteryService = 0;
     }
-    return temperature;
+    return NAN;
 }
 
-static void axs_dialmate_sampleThermalBattery(BOOL settingsHost) {
-    NSDictionary *settings = AxsDialMateConfig.axs_dialmate_shared.axs_dialmate_snapshot;
-    BOOL active = settingsHost ? axs_dialmate_thermalOption(settings, AxsDialMateThermalAdviceKey) :
-        axs_dialmate_thermalOption(settings, AxsDialMateCPUProtectionKey) ||
-        axs_dialmate_thermalOption(settings, AxsDialMateCPUPowerUnlockKey) ||
-        axs_dialmate_thermalOption(settings, AxsDialMateBrightnessProtectionKey);
-    double temperature = active ? axs_dialmate_readThermalBatteryTemperature() : NAN;
-    // 只在电池温度可信且偏低时调整软限制。读数缺失、过期或过热均交回系统。
-    atomic_store(&AxsDialMateFreshBatterySample, temperature > 0 && temperature < 40.0 ? axs_dialmate_thermalTime() : 0);
+static BOOL axs_dialmate_isBatteryTemperatureSafe(void) {
+    uint64_t now = axs_dialmate_thermalTime();
+    pthread_mutex_lock(&AxsDialMateThermalSampleLock);
+    if (AxsDialMateLastSampleAt && now - AxsDialMateLastSampleAt < AxsDialMateSampleCacheNS) {
+        BOOL safe = AxsDialMateLastSampleSafe;
+        pthread_mutex_unlock(&AxsDialMateThermalSampleLock);
+        return safe;
+    }
+    double temperature = axs_dialmate_readThermalBatteryTemperatureLocked();
+    // 只在电池温度可信且偏低时调整软限制；读数缺失或过热同样缓存 2 秒，避免高频撞 IOKit。
+    BOOL safe = (temperature > 0 && temperature < 40.0);
+    AxsDialMateLastSampleAt = axs_dialmate_thermalTime();
+    AxsDialMateLastSampleSafe = safe;
+    pthread_mutex_unlock(&AxsDialMateThermalSampleLock);
+    return safe;
 }
 
 static BOOL axs_dialmate_canAdjustThermalPolicy(NSString *key) {
     NSDictionary *settings = AxsDialMateConfig.axs_dialmate_shared.axs_dialmate_snapshot;
     if (!axs_dialmate_thermalOption(settings, key)) return NO;
-    uint64_t sampled = atomic_load(&AxsDialMateFreshBatterySample);
-    return sampled && axs_dialmate_thermalTime() - sampled < 3 * NSEC_PER_SEC &&
-        NSProcessInfo.processInfo.thermalState < NSProcessInfoThermalStateSerious;
+    if (NSProcessInfo.processInfo.thermalState >= NSProcessInfoThermalStateSerious) return NO;
+    return axs_dialmate_isBatteryTemperatureSafe();
 }
 
 static void axs_dialmate_setCPULevel(id controller, SEL selector, int level) {
@@ -199,17 +226,7 @@ static void axs_dialmate_populatePausedChargingStrings(id cell, SEL selector, id
         axs_dialmate_originalPausedCharging(cell, selector, specifier, percentLabel, lastChargeText, lastChargeDate);
         return;
     }
-    // 设置进程内改为渲染电池页历史提示时按需采样（2 秒内复用），消除常驻 1 秒定时器。
-    NSDictionary *settings = AxsDialMateConfig.axs_dialmate_shared.axs_dialmate_snapshot;
-    if (!axs_dialmate_thermalOption(settings, AxsDialMateThermalAdviceKey)) {
-        axs_dialmate_originalPausedCharging(cell, selector, specifier, percentLabel, lastChargeText, lastChargeDate);
-        return;
-    }
-    uint64_t now = axs_dialmate_thermalTime();
-    uint64_t sampled = atomic_load(&AxsDialMateFreshBatterySample);
-    if (!sampled || now - sampled >= 2 * NSEC_PER_SEC) {
-        axs_dialmate_sampleThermalBattery(YES);
-    }
+    // 按需采样电池温度（2 秒缓存 + 句柄复用），无需常驻定时器。
     if (!axs_dialmate_canAdjustThermalPolicy(AxsDialMateThermalAdviceKey)) {
         axs_dialmate_originalPausedCharging(cell, selector, specifier, percentLabel, lastChargeText, lastChargeDate);
         return;
@@ -320,41 +337,12 @@ __attribute__((constructor)) static void axs_dialmate_initializeThermal(void) {
             return;
         }
 
-        static dispatch_source_t temperatureTimer;
-        dispatch_queue_t queue = dispatch_queue_create("com.axs.dialmate.thermal", DISPATCH_QUEUE_SERIAL);
+        // 改为在各温控 hook 回调内按需采样（2 秒缓存 + 复用 IOKit 句柄），消除常驻 1 秒定时器唤醒。
         [NSNotificationCenter.defaultCenter addObserverForName:AxsDialMatePreferencesChanged object:nil queue:nil
             usingBlock:^(NSNotification *notice) {
                 (void)notice;
-                dispatch_async(queue, ^{
-                    NSDictionary *settings = AxsDialMateConfig.axs_dialmate_shared.axs_dialmate_snapshot;
-                    BOOL enabled = axs_dialmate_thermalOption(settings, AxsDialMateCPUProtectionKey) ||
-                        axs_dialmate_thermalOption(settings, AxsDialMateCPUPowerUnlockKey) ||
-                        axs_dialmate_thermalOption(settings, AxsDialMateBrightnessProtectionKey);
-                    if (!enabled) {
-                        if (temperatureTimer) dispatch_source_cancel(temperatureTimer);
-                        temperatureTimer = nil;
-                        atomic_store(&AxsDialMateFreshBatterySample, 0);
-                    } else if (!temperatureTimer) {
-                        temperatureTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
-                        dispatch_source_set_timer(temperatureTimer, DISPATCH_TIME_NOW, NSEC_PER_SEC, NSEC_PER_SEC / 4);
-                        dispatch_source_set_event_handler(temperatureTimer, ^{ axs_dialmate_sampleThermalBattery(NO); });
-                        dispatch_resume(temperatureTimer);
-                    }
-                });
+                axs_dialmate_invalidateThermalSample();
             }];
-        // 触发一次初始采样状态同步（热启动 thermalmonitord 时无需等待下一次配置变更）。
-        dispatch_async(queue, ^{
-            NSDictionary *settings = AxsDialMateConfig.axs_dialmate_shared.axs_dialmate_snapshot;
-            BOOL enabled = axs_dialmate_thermalOption(settings, AxsDialMateCPUProtectionKey) ||
-                axs_dialmate_thermalOption(settings, AxsDialMateCPUPowerUnlockKey) ||
-                axs_dialmate_thermalOption(settings, AxsDialMateBrightnessProtectionKey);
-            if (enabled && !temperatureTimer) {
-                temperatureTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
-                dispatch_source_set_timer(temperatureTimer, DISPATCH_TIME_NOW, NSEC_PER_SEC, NSEC_PER_SEC / 4);
-                dispatch_source_set_event_handler(temperatureTimer, ^{ axs_dialmate_sampleThermalBattery(NO); });
-                dispatch_resume(temperatureTimer);
-            }
-        });
         axs_dialmate_installThermalControls();
     }
 }

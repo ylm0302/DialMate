@@ -1326,9 +1326,12 @@ static void axs_dialmate_syncBatteryShadowPath(UIView *view) {
         dispatch_async(dispatch_get_main_queue(), ^{
             self.cpuFrequencySamplePending = NO;
             if (self.cpuFrequency != sampler) return;
-            self.cpuFrequencyText = frequency > 0 ? [NSString stringWithFormat:@"%ld MHz", (long)frequency] : @"CPU —";
+            NSString *nextText = frequency > 0 ? [NSString stringWithFormat:@"%ld MHz", (long)frequency] : @"CPU —";
+            if ([self.cpuFrequencyText isEqualToString:nextText]) return;
+            self.cpuFrequencyText = nextText;
+            NSDictionary *latestSettings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
             for (_UIStatusBar *bar in self.statusBars.allObjects) {
-                if (bar.window) [self axs_dialmate_syncStatusBar:bar];
+                if (bar.window) [self axs_dialmate_syncStatusBar:bar settings:latestSettings];
             }
         });
     });
