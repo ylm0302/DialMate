@@ -105,7 +105,26 @@
 - (instancetype)initWithString:(NSString *)string;
 @end
 
+@interface ICSCallDisplayStyleManager : NSObject
+@property (nonatomic, readonly) NSInteger callDisplayStyle;
+@end
+
+@interface PHSingleCallParticipantLabelView : UIView
+@property (nonatomic, readonly) UILabel *participantMarqueeLabel;
+@property (nonatomic, readonly) UILabel *statusLabel;
+@property (nonatomic, readonly) UILabel *secondaryInfoLabel;
+@property (nonatomic, readonly) UIStackView *stackView;
+- (BOOL)isDisplayStyleBanner;
+- (void)updateParticipantMarqueeLabelHorizontalConstraint;
+@end
+
+@interface PHCallParticipantsView : UIView
+@property (nonatomic, readonly) PHSingleCallParticipantLabelView *singleCallLabelView;
+@end
+
 @interface PHCallParticipantsViewController : UIViewController
+@property (nonatomic, readonly) PHCallParticipantsView *participantsView;
+@property (nonatomic, readonly) ICSCallDisplayStyleManager *callDisplayStyleManager;
 - (TUCall *)callForParticipantAtIndex:(NSUInteger)index inParticipantsView:(UIView *)view;
 - (void)updateCallGroups;
 @end
@@ -156,6 +175,8 @@
 @interface _UIBatteryView : UIView
 @property (nonatomic) NSInteger chargingState;
 @property (nonatomic) double chargePercent;
+@property (nonatomic, readonly) CALayer *fillLayer;
+@property (nonatomic, readonly) CALayer *bodyLayer;
 - (UIColor *)_batteryFillColor;
 - (void)_updateFillColor;
 - (void)_updateBatteryFillColor;

@@ -82,7 +82,7 @@
 			<key>label</key>
 			<string>状态显示与通话按钮</string>
 			<key>footerText</key>
-			<string>录音状态浮标在全屏通话、来电小窗口及微信 CallKit 通话中均可显示并支持单击启停和拖拽；集成录音按钮会替换全屏通话面板中的 FaceTime 按钮。</string>
+			<string>录音状态浮标在全屏通话、来电小窗口及微信 CallKit 通话中均可显示并支持单击启停和拖拽；来电小窗口会在来电名称旁显示集成录音按钮，全屏通话面板会替换 FaceTime 按钮。</string>
 		</dict>
 		<dict>
 			<key>cell</key>

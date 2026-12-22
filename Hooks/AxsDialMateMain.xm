@@ -184,10 +184,56 @@ static char axs_dialmate_recentsColoredKey;
 static char axs_dialmate_recentsCallKey;
 static char axs_dialmate_recentsNumberKey;
 static char axs_dialmate_recentsLastDecoratedKey;
+static char axs_dialmate_recentsOwnerBoxKey;
 static char axs_dialmate_recentsBlockedVCKey;
 static char axs_dialmate_recentsBlockedVisibleKey;
 static char axs_dialmate_recentsHasBlockedSegKey;
 static NSUInteger axs_dialmate_blockedListRevision = 0;
+
+@interface AxsDialMateWeakRecentsCellBox : NSObject
+@property (nonatomic, weak) MPRecentsTableViewCell *cell;
+@end
+
+@implementation AxsDialMateWeakRecentsCellBox
+@end
+
+static void axs_dialmate_bindRecentsIconContainer(MPRecentsTableViewCell *cell) {
+    if (!cell || ![cell respondsToSelector:@selector(callTypeIconView)]) return;
+    UIView *container = cell.callTypeIconView.superview;
+    if (!container || container == cell.contentView) return;
+    AxsDialMateWeakRecentsCellBox *box = objc_getAssociatedObject(container, &axs_dialmate_recentsOwnerBoxKey);
+    if (!box) {
+        box = [[AxsDialMateWeakRecentsCellBox alloc] init];
+        objc_setAssociatedObject(container, &axs_dialmate_recentsOwnerBoxKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    box.cell = cell;
+}
+
+static void axs_dialmate_centerRecentsCallTypeIcon(MPRecentsTableViewCell *cell) {
+    if (!cell || ![cell respondsToSelector:@selector(callTypeIconView)]) return;
+    AxsDialMateConfig *config = AxsDialMateConfig.axs_dialmate_shared;
+    if (![config axs_dialmate_isEnabled] ||
+        ![config axs_dialmate_flagForKey:@"isRecentsCallIcon" defaultValue:YES]) {
+        return;
+    }
+    UIImageView *iconView = cell.callTypeIconView;
+    if (!iconView || iconView.hidden || !iconView.image || !iconView.superview) return;
+    axs_dialmate_bindRecentsIconContainer(cell);
+
+    CGRect contentBounds = cell.contentView.bounds;
+    CGRect f = iconView.frame;
+    if (CGRectGetHeight(contentBounds) < 1.0 || CGRectGetHeight(f) < 0.5) return;
+
+    CGPoint midInSuper = [cell.contentView convertPoint:CGPointMake(0.0, CGRectGetMidY(contentBounds))
+                                                 toView:iconView.superview];
+    CGFloat scale = cell.window.screen.scale;
+    if (scale < 1.0) scale = UIScreen.mainScreen.scale;
+    CGFloat targetY = round((midInSuper.y - f.size.height * 0.5) * scale) / scale;
+    if (fabs(f.origin.y - targetY) > 0.25) {
+        f.origin.y = targetY;
+        iconView.frame = f;
+    }
+}
 
 @interface AxsDialMateRecentsDecorState : NSObject
 @property (nonatomic) const void *settingsPtr;
@@ -422,6 +468,7 @@ static void axs_dialmate_decorateRecentsCell(UITableViewCell *cell, CHRecentCall
     decorState.number = number;
     decorState.subtitle = finalSub;
     decorState.iconHidden = finalIconHidden;
+    axs_dialmate_centerRecentsCallTypeIcon(recentsCell);
 }
 
 static BOOL axs_dialmate_shouldShowBlockedSegment(void) {
@@ -616,6 +663,26 @@ static void axs_dialmate_ensureRecentsBlockedObserverRegistered(void) {
     }
 }
 
+- (void)layoutSubviews {
+    %orig;
+    axs_dialmate_centerRecentsCallTypeIcon((MPRecentsTableViewCell *)self);
+}
+
+%end
+%end
+
+%group AxsDialMateRecentsIconLayout
+
+%hook NUIContainerView
+
+- (void)layoutSubviews {
+    %orig;
+    AxsDialMateWeakRecentsCellBox *box = objc_getAssociatedObject(self, &axs_dialmate_recentsOwnerBoxKey);
+    if (box && box.cell) {
+        axs_dialmate_centerRecentsCallTypeIcon(box.cell);
+    }
+}
+
 %end
 %end
 
@@ -712,6 +779,10 @@ static void axs_dialmate_ensureRecentsBlockedObserverRegistered(void) {
             if (class_getInstanceMethod(recentsCell, @selector(setHasCallTypeIcon:))) {
                 %init(AxsDialMateRecentsCellIconCol, MPRecentsTableViewCell = recentsCell);
             }
+        }
+        Class nuiContainer = NSClassFromString(@"NUIContainerView");
+        if (nuiContainer && class_getInstanceMethod(nuiContainer, @selector(layoutSubviews))) {
+            %init(AxsDialMateRecentsIconLayout, NUIContainerView = nuiContainer);
         }
         Class recentsCtrl = NSClassFromString(@"PHRecentsController");
         if (recentsCtrl && class_getInstanceMethod(recentsCtrl, @selector(fetchImageForRecentCall:))) {

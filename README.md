@@ -9,8 +9,11 @@
 ![Platform](https://img.shields.io/badge/iOS-16.0%2B-blue?logo=apple)
 ![Arch](https://img.shields.io/badge/Arch-arm64%20%7C%20arm64e-lightgrey)
 ![Schemes](https://img.shields.io/badge/Jailbreak-RootHide%20%7C%20Rootless%20%7C%20Rootful-success)
-![Version](https://img.shields.io/badge/Version-5.6.29-orange)
+![Version](https://img.shields.io/badge/Version-5.6.31-orange)
 ![License](https://img.shields.io/badge/License-MIT-green)
+[![GitHub Stars](https://img.shields.io/github/stars/ylm0302/DialMate?style=social)](https://github.com/ylm0302/DialMate)
+
+> **⭐ 觉得好用的话，请先在右上角点个 Star 支持作者持续维护与更新！感谢每一位支持开源的朋友。**
 
 <br/>
 
@@ -34,17 +37,22 @@
 
 ## 📦 功能总览
 
+“屏蔽越狱检测”已集成工商银行、邮储银行专用修复，分别提供独立开关。使用时需要开启来电伴侣总开关、本页总开关和对应银行的修复开关，同时必须允许对应银行应用注入。更改后完全退出银行应用并重新打开。RootHide 安装脚本会配置工行、邮储的注入开关；卸载主包会恢复安装前的值。新主包替代先前的工行独立修复包，无需另装插件。
+
+专用模块仅处理已适配的越狱检测入口，关闭开关时调用原方法。当前已在 RootHide 设备验收工行 `3.1.60`、邮储 `12.0.1`：主包模块实际命中检测入口，用户确认两家银行提示消失且两个设置开关可见。银行应用更新后需重新验证适配；登录、转账等业务功能未执行。
+
 | 模块 | 核心功能 |
 | --- | --- |
 | **📞 拨号与通话** | 拨号盘内实时 T9 拼音/简拼/号码匹配（完整匹配优先）；2~6 位智能搜索；可选按键静音与触感；挂断后自动返回桌面；锁屏来电原生「拒绝 / 接听」双按钮 |
-| **📍 离线归属地** | 内置离线号段库，支持拨号盘、通话界面（InCallService）与最近通话列表显示城市/运营商；支持已接/拨出/未接三类 `#RRGGBB` 配色自定义与实时预览 |
-| **🎙️ 通话录音** | 独立后台守护服务 `AxsDialMateAudioService`（LaunchDaemon）+ LAME MP3 编码；内置录音列表管理与服务状态检测 |
+| **📍 离线归属地** | 内置离线号段库，支持拨号盘、全屏通话与来电小窗口（Banner）、最近通话列表显示城市/运营商及管家标记；最近通话左侧来电/拨出/未接图标垂直居中对齐，支持三类 `#RRGGBB` 配色自定义与实时预览 |
+| **🎙️ 通话录音** | 独立后台守护服务 `AxsDialMateAudioService`（LaunchDaemon）+ LAME MP3 编码；支持全屏通话替换 FaceTime 按钮、来电小窗口名称旁集成录音按钮（单击启停不展开全屏）及可拖拽录音状态浮标（非通话期自动回收窗口） |
 | **📳 接通/挂断振动** | 基于 CallKit 状态监测去重，低/中/高三档 Taptic Engine 短振（拨出/来电 × 接通/挂断 4 项独立开关），设置页即时试振 |
 | **🚫 号码骚扰拦截** | 直接扫描本地 `/var/mobile/Documents/DialMate/GuardDB/` 下的 `.db` / `.sqlite` / `.sqlite3` 数据库（支持 Apple CallDirectory 及常见第三方结构），7 大分类独立开关、黑白名单、`*` 通配、未知/境外/非联系人拦截、可选拦截通知与独立拦截记录分页 |
 | **📊 状态栏增强** | 自定义时间格式（双行 `\n`、农历、时辰、时段、星期、内联电流/温度、分段富文本样式）；实时网速浮层；实时电流/功率/温度浮层（统一/独立坐标滑条）；CPU 频率浮层；自定义运营商与网络标识；自动适配前后台黑白状态栏配色，息屏自动暂停采样 |
-| **🔋 电池与省电** | 电池图标手势唤出详情卡片（健康度、循环次数、容量、预计充满时间、充电功率/温度、内存/存储/运行时间）；充电呼吸脉冲与自定义颜色；锁屏自动低电量（解锁自动还原）；**允许低电量修改锁屏时间**（解除 30 秒限制）；去除低电量弹窗 |
+| **🔋 电池与省电** | 电池图标手势唤出详情卡片（桌面编辑态自动透传触摸不遮挡右上角「完成」按钮，展示健康度、循环次数、容量、预计充满时间、充电功率/温度、内存/存储/运行时间）；充电电池柔和呼吸显示（自适应百分比/经典电池图层，30fps 限帧低功耗优化）与自定义颜色；锁屏自动低电量（解锁自动还原）；**允许低电量修改锁屏时间**（解除 30 秒限制）；去除低电量弹窗 |
 | **🌡️ 性能与温控** | 低温条件下按需放宽 `thermalmonitord` CPU 等级、功率上限与背光软限制（读数异常或高温自动交回系统）；隐藏电池页历史「温度异常曾暂停充电」提示；隐藏非正品/未知部件提醒与设置角标（保留电池容量与维修建议） |
-| **🖥️ 桌面、锁屏与系统控制** | 隐藏底部横条 / 翻页小点 / 图标名称 / 更新与测试小点；Dock 与文件夹背景透明；禁用下拉搜索 / 桌面资源库；隐藏锁屏控制中心横条 / 手电筒 / 相机图标；**通知不亮屏**；**零唤醒动画**；游戏底部手势二次上滑保护；多任务下拉一键清理后台；桌面空白处双击锁屏 / 长按电源菜单；控制中心彻底关闭 Wi-Fi / 蓝牙；**禁用粘贴弹窗与顶部提示** |
+| **🖥️ 桌面、锁屏与系统控制** | 隐藏底部横条 / 翻页小点 / 图标名称 / 更新与测试小点；Dock 与文件夹背景透明；禁用下拉搜索 / 桌面资源库；隐藏锁屏控制中心横条 / 手电筒 / 相机图标；**通知不亮屏**；**零唤醒动画**；游戏底部手势二次上滑保护；多任务下拉一键清理后台；桌面空白处双击锁屏 / 长按电源菜单（含刷新图标缓存 `uicache`）；控制中心彻底关闭 Wi-Fi / 蓝牙；**禁用粘贴弹窗与顶部提示** |
+| **🛡️ 屏蔽越狱检测** | 独立模块 `AxsDialMateJBHide.dylib`，集成工商银行、邮储银行专用修复与独立开关，配合 `AxsDialMateBankJBHideCtl` 自动管理 RootHide 注入配置 |
 
 ---
 
@@ -62,10 +70,13 @@ DialMate/
 │   ├── AxsDialMateThermal.m               # thermalmonitord 与电池页温控策略
 │   ├── AxsDialMateUnknownPart.m           # Preferences 未知部件提示与角标过滤
 │   ├── AxsDialMateLowPowerAutoLockPrefs.m # Preferences 解除低电量自动锁定选项禁用
-│   └── AxsDialMateDaemons.m               # profiled / druid 轻量守护进程模块
+│   ├── AxsDialMateDaemons.m               # profiled / druid 轻量守护进程模块
+│   ├── AxsDialMateJBHide.m                # 屏蔽越狱检测模块入口
+│   └── AxsDialMateBankJBHide.m            # 工商银行 / 邮储银行专用越狱检测修复
 ├── Sources/                               # 归属地库、拦截引擎、电池采集、网速、时间格式化、录音存储等
 ├── AxsDialMatePrefs/                      # PreferenceLoader 设置面板（多分类子页 + 自定义滑条 + 备份恢复）
-├── AxsDialMateAudioService/               # 通话录音后台服务与 MP3 编码
+├── AxsDialMateAudioService/               # 通话录音后台服务（MP3 编码与 uicache 守护执行）
+├── AxsDialMateBankJBHideCtl/              # RootHide 银行应用注入配置辅助工具
 ├── Headers/                               # 私有运行时声明
 ├── Vendor/                                # libmp3lame 静态库与头文件
 ├── layout/                                # LaunchDaemon、离线号段库与 DEBIAN 脚本
@@ -97,6 +108,8 @@ export THEOS=/opt/theos
 ---
 
 ## 📲 安装与注意事项
+
+> 如果本插件对你有帮助，下载前别忘了先到 [GitHub 仓库](https://github.com/ylm0302/DialMate) 点一颗 **Star ⭐** 支持一下！
 
 1. 将 `packages/com.axs.dialmate_*.deb` 通过 Sileo / Zebra 或 `dpkg -i` 安装到越狱设备。
 2. 安装后执行 `sbreload`（Respring）；安装脚本会自动通过 `launchctl kickstart -k` 重启 `thermalmonitord`、`profiled` 与 `druid`。

@@ -13,6 +13,9 @@ NSString * const AxsDialMateRecordPongNotify = @"com.axs.dialmate.record.pong";
 NSString * const AxsDialMateRecordStateChangedNotify = @"com.axs.dialmate.record.state-changed";
 NSString * const AxsDialMateRecordListChangedNotify = @"com.axs.dialmate.record.list-changed";
 const char * const AxsDialMateRecordStateTokenName = "com.axs.dialmate.record.state";
+NSString * const AxsDialMateSystemCmdUicacheNotify = @"com.axs.dialmate.system.uicache";
+NSString * const AxsDialMateSystemUicacheDoneNotify = @"com.axs.dialmate.system.uicache.done";
+const char * const AxsDialMateSystemUicacheStateTokenName = "com.axs.dialmate.system.uicache.state";
 
 // MobilePhone.app sandbox explicitly grants read-write access to /var/mobile/Media/Recordings/
 static NSString * const AxsDialMateDefaultRecordingsDir = @"/var/mobile/Media/Recordings/DialMate";
@@ -454,4 +457,45 @@ BOOL axs_dialmate_pingAudioServiceSync(NSTimeInterval timeoutSeconds) {
         (int64_t)(fmax(0.2, timeoutSeconds) * NSEC_PER_SEC)));
     notify_cancel(token);
     return waitResult == 0;
+}
+
+static int axs_dialmate_persistentUicacheStateToken(void) {
+    static int sToken = NOTIFY_TOKEN_INVALID;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        int tok = NOTIFY_TOKEN_INVALID;
+        if (notify_register_check(AxsDialMateSystemUicacheStateTokenName, &tok) == NOTIFY_STATUS_OK) {
+            sToken = tok;
+        }
+    });
+    return sToken;
+}
+
+void axs_dialmate_publishUicacheState(AxsDialMateUicacheStatus status, uint64_t seq) {
+    int token = axs_dialmate_persistentUicacheStateToken();
+    if (token != NOTIFY_TOKEN_INVALID) {
+        uint64_t packed = (seq << 4) | ((uint64_t)status & 0xFULL);
+        notify_set_state(token, packed);
+    }
+    if (status == AxsDialMateUicacheStatusSucceeded || status == AxsDialMateUicacheStatusFailed) {
+        axs_dialmate_postDarwinNotify(AxsDialMateSystemUicacheDoneNotify);
+    }
+}
+
+BOOL axs_dialmate_readUicacheState(AxsDialMateUicacheStatus *statusOut, uint64_t *seqOut) {
+    int token = NOTIFY_TOKEN_INVALID;
+    if (notify_register_check(AxsDialMateSystemUicacheStateTokenName, &token) != NOTIFY_STATUS_OK) {
+        return NO;
+    }
+    uint64_t state = 0;
+    uint32_t st = notify_get_state(token, &state);
+    notify_cancel(token);
+    if (st != NOTIFY_STATUS_OK) return NO;
+    if (statusOut) *statusOut = (AxsDialMateUicacheStatus)(state & 0xFULL);
+    if (seqOut) *seqOut = (state >> 4);
+    return YES;
+}
+
+void axs_dialmate_sendUicacheCommand(void) {
+    axs_dialmate_postDarwinNotify(AxsDialMateSystemCmdUicacheNotify);
 }

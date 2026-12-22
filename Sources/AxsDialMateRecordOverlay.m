@@ -204,6 +204,9 @@ static void axs_dialmate_overlayRecordStateChanged(CFNotificationCenterRef cente
             anim.autoreverses = YES;
             anim.repeatCount = HUGE_VALF;
             anim.removedOnCompletion = NO;
+            if (@available(iOS 15.0, *)) {
+                anim.preferredFrameRateRange = CAFrameRateRangeMake(20.0f, 30.0f, 30.0f);
+            }
             [iconView.layer addAnimation:anim forKey:kPulseKey];
         }
     } else {
@@ -292,7 +295,15 @@ static void axs_dialmate_overlayRecordStateChanged(CFNotificationCenterRef cente
         if (self.window) {
             [self axs_dialmate_updatePulseAnimation:self.micIconView active:NO];
             [self axs_dialmate_updatePulseAnimation:self.dotIconView active:NO];
+            // 非通话期释放浮标窗口与图层，保留 customOrigin，平时零常驻显存/内存占用。
             self.window.hidden = YES;
+            self.window.interactivePill = nil;
+            self.window.rootViewController = nil;
+            self.window = nil;
+            self.pillView = nil;
+            self.micIconView = nil;
+            self.dotIconView = nil;
+            self.statusLabel = nil;
         }
         return;
     }
@@ -316,6 +327,7 @@ static void axs_dialmate_overlayRecordStateChanged(CFNotificationCenterRef cente
                 (void)t;
                 [weakSelf axs_dialmate_tickTimer];
             }];
+            self.timer.tolerance = 0.15;
             [NSRunLoop.mainRunLoop addTimer:self.timer forMode:NSRunLoopCommonModes];
         }
     } else {

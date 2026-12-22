@@ -142,6 +142,14 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>屏蔽越狱检测</string>
+			<key>detail</key>
+			<string>AxsDialMateJBHideListController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>备份与重置</string>

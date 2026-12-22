@@ -10,6 +10,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <notify.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 static char axs_dialmate_savedTimeKey;
@@ -27,6 +28,8 @@ static char axs_dialmate_savedCarrierKey;
 static char axs_dialmate_didMoveTimeKey;
 static char axs_dialmate_barAttachmentsKey;
 static NSString * const AxsDialMateBatteryBreathAnimKey = @"axs_dialmate_battery_breath";
+static NSString * const AxsDialMateBatteryBreathGlowKey = @"axs_dialmate_battery_breath_glow";
+static char axs_dialmate_batteryShadowBoundsKey;
 
 static BOOL axs_dialmate_sbBoolDefault(NSDictionary *settings, NSString *key, BOOL defaultValue) {
     id val = settings[key];
@@ -74,9 +77,18 @@ static UIColor *axs_dialmate_batteryBreathCustomColor(NSDictionary *settings) {
     if (!settings) return nil;
     id raw = settings[@"batteryBreathColor"];
     if (![raw isKindOfClass:[NSString class]]) return nil;
+    NSString *hex = (NSString *)raw;
+    static NSString *cachedHex;
+    static UIColor *cachedColor;
+    if (cachedHex && [cachedHex isEqualToString:hex]) {
+        return cachedColor;
+    }
     double r = 0, g = 0, b = 0;
-    if (!axs_dialmate_parseHexColor((NSString *)raw, &r, &g, &b)) return nil;
-    return [UIColor colorWithRed:r green:g blue:b alpha:1.0];
+    UIColor *parsed = axs_dialmate_parseHexColor(hex, &r, &g, &b)
+        ? [UIColor colorWithRed:r green:g blue:b alpha:1.0] : nil;
+    cachedHex = [hex copy];
+    cachedColor = parsed;
+    return parsed;
 }
 
 static _PMLowPowerMode *axs_dialmate_lowPowerController(void) {
@@ -389,6 +401,33 @@ static BOOL axs_dialmate_isLandscapeOrientation(UIInterfaceOrientation orientati
            orientation == UIInterfaceOrientationLandscapeRight;
 }
 
+static BOOL axs_dialmate_isHomeScreenEditing(void) {
+    // iOS 16 桌面编辑态由 SBHIconManager 权威管理；进入编辑态后右上角会出现「完成」按钮，绝不可拦截触摸。
+    Class icCls = NSClassFromString(@"SBIconController");
+    if (!icCls || ![icCls respondsToSelector:@selector(sharedInstance)]) return NO;
+    id ic = ((id(*)(id, SEL))objc_msgSend)(icCls, @selector(sharedInstance));
+    if (!ic) return NO;
+    if ([ic respondsToSelector:@selector(iconManager)]) {
+        id mgr = ((id(*)(id, SEL))objc_msgSend)(ic, @selector(iconManager));
+        if (mgr && [mgr respondsToSelector:@selector(isEditing)]) {
+            return ((BOOL(*)(id, SEL))objc_msgSend)(mgr, @selector(isEditing));
+        }
+    }
+    if ([ic respondsToSelector:@selector(isEditing)]) {
+        return ((BOOL(*)(id, SEL))objc_msgSend)(ic, @selector(isEditing));
+    }
+    return NO;
+}
+
+static BOOL axs_dialmate_isViewEffectivelyVisible(UIView *view) {
+    if (!view || !view.window || view.hidden || view.alpha <= 0.05) return NO;
+    if (CGRectGetWidth(view.bounds) < 1.0 || CGRectGetHeight(view.bounds) < 1.0) return NO;
+    for (UIView *cur = view.superview; cur; cur = cur.superview) {
+        if (cur.hidden || cur.alpha <= 0.05) return NO;
+    }
+    return YES;
+}
+
 static BOOL axs_dialmate_shouldAllowBatteryDetailGesture(void) {
     UIApplication *app = UIApplication.sharedApplication;
     // SpringBoard 上 UIScreen.mainScreen.bounds 在 iPhone 始终是竖屏尺寸，必须读取真实活跃方向。
@@ -401,7 +440,7 @@ static BOOL axs_dialmate_shouldAllowBatteryDetailGesture(void) {
     id frontApp = [app respondsToSelector:@selector(_accessibilityFrontMostApplication)]
         ? [app _accessibilityFrontMostApplication] : nil;
     if (!frontApp) {
-        return YES;
+        return !axs_dialmate_isHomeScreenEditing();
     }
     NSString *frontBundleID = [frontApp respondsToSelector:@selector(bundleIdentifier)]
         ? [frontApp bundleIdentifier] : nil;
@@ -476,6 +515,23 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     return mainFallback ?: anyFallback;
 }
 
+@interface AxsDialMateBatteryGestureWindow : UIWindow
+@property (nonatomic, copy) BOOL (^axs_dialmate_shouldInterceptTouch)(void);
+@end
+
+@implementation AxsDialMateBatteryGestureWindow
+- (BOOL)_canBecomeKeyWindow {
+    return NO;
+}
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (self.hidden || self.alpha <= 0.01) return nil;
+    if (self.axs_dialmate_shouldInterceptTouch && !self.axs_dialmate_shouldInterceptTouch()) {
+        return nil;
+    }
+    return [super hitTest:point withEvent:event];
+}
+@end
+
 @interface AxsDialMateStatusBarClock : NSObject <UIGestureRecognizerDelegate>
 @property (nonatomic, strong) NSHashTable<_UIStatusBar *> *statusBars;
 @property (nonatomic, strong) NSHashTable<_UIStatusBarTimeItem *> *items;
@@ -499,7 +555,7 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
 @property (nonatomic) BOOL isDeviceLocked;
 @property (nonatomic) BOOL isScreenBlanked;
 @property (nonatomic) BOOL didEnableLowPowerForLock;
-@property (nonatomic, strong) UIWindow *batteryGestureWindow;
+@property (nonatomic, strong) AxsDialMateBatteryGestureWindow *batteryGestureWindow;
 @property (nonatomic, strong) UIGestureRecognizer *batteryGestureRecognizer;
 @property (nonatomic) NSInteger currentBatteryGestureType;
 @property (nonatomic) CGSize lastBatteryGestureScreenSize;
@@ -680,24 +736,144 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     if (![self.cellularItems containsObject:item]) [self.cellularItems addObject:item];
 }
 
+typedef NS_ENUM(NSInteger, AxsDialMateBatteryBreathLayerKind) {
+    AxsDialMateBatteryBreathLayerView = 0,
+    AxsDialMateBatteryBreathLayerFill = 1,
+    AxsDialMateBatteryBreathLayerBody = 2,
+};
+
+static CALayer *axs_dialmate_batteryBreathTargetLayer(UIView *view, AxsDialMateBatteryBreathLayerKind *kindOut) {
+    if (!view) {
+        if (kindOut) *kindOut = AxsDialMateBatteryBreathLayerView;
+        return nil;
+    }
+    if ([view respondsToSelector:@selector(fillLayer)]) {
+        CALayer *fill = [(_UIBatteryView *)view fillLayer];
+        if (fill && !fill.hidden && CGRectGetWidth(fill.bounds) > 1.0 && CGRectGetHeight(fill.bounds) > 1.0) {
+            if (kindOut) *kindOut = AxsDialMateBatteryBreathLayerFill;
+            return fill;
+        }
+    }
+    if ([view respondsToSelector:@selector(bodyLayer)]) {
+        CALayer *body = [(_UIBatteryView *)view bodyLayer];
+        if (body && !body.hidden && CGRectGetWidth(body.bounds) > 1.0 && CGRectGetHeight(body.bounds) > 1.0) {
+            if (kindOut) *kindOut = AxsDialMateBatteryBreathLayerBody;
+            return body;
+        }
+    }
+    if (kindOut) *kindOut = AxsDialMateBatteryBreathLayerView;
+    return view.layer;
+}
+
+static void axs_dialmate_clearBatteryBreathOnLayer(CALayer *layer) {
+    if (!layer) return;
+    if ([layer animationForKey:AxsDialMateBatteryBreathAnimKey]) {
+        [layer removeAnimationForKey:AxsDialMateBatteryBreathAnimKey];
+    }
+    if ([layer animationForKey:AxsDialMateBatteryBreathGlowKey]) {
+        [layer removeAnimationForKey:AxsDialMateBatteryBreathGlowKey];
+    }
+    if (layer.shadowOpacity > 0.0f || layer.shadowRadius > 0.0 || layer.shadowColor != NULL || layer.shadowPath != NULL) {
+        layer.shadowOpacity = 0.0f;
+        layer.shadowRadius = 0.0;
+        layer.shadowColor = NULL;
+        layer.shadowPath = NULL;
+    }
+}
+
+static void axs_dialmate_syncBatteryShadowPath(UIView *view) {
+    if (!view || !view.layer) return;
+    CGRect bounds = view.bounds;
+    if (CGRectGetWidth(bounds) < 4.0 || CGRectGetHeight(bounds) < 4.0) return;
+    NSValue *prev = objc_getAssociatedObject(view, &axs_dialmate_batteryShadowBoundsKey);
+    if (prev && CGRectEqualToRect(prev.CGRectValue, bounds) && view.layer.shadowPath != NULL) {
+        return;
+    }
+    // 显式指定圆角矩形 shadowPath，避免 Core Animation 每帧离屏光栅化整棵电池子视图树。
+    CGFloat radius = MIN(4.0, CGRectGetHeight(bounds) * 0.35);
+    UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:bounds cornerRadius:radius];
+    view.layer.shadowPath = path.CGPath;
+    objc_setAssociatedObject(view, &axs_dialmate_batteryShadowBoundsKey,
+                             [NSValue valueWithCGRect:bounds], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (void)axs_dialmate_applyBreathToView:(UIView *)view enabled:(BOOL)breath {
     if (!view || !view.layer) return;
-    BOOL hasAnim = ([view.layer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil);
+    AxsDialMateBatteryBreathLayerKind kind = AxsDialMateBatteryBreathLayerView;
+    CALayer *targetLayer = axs_dialmate_batteryBreathTargetLayer(view, &kind);
+    if (!targetLayer) return;
+
+    // 清理可能挂在旧层上的透明度动画（例如 layoutSubviews 前落在 view.layer、布局后迁移到 fillLayer/bodyLayer）。
+    CALayer *fillLayer = [view respondsToSelector:@selector(fillLayer)] ? [(_UIBatteryView *)view fillLayer] : nil;
+    CALayer *bodyLayer = [view respondsToSelector:@selector(bodyLayer)] ? [(_UIBatteryView *)view bodyLayer] : nil;
+    if (targetLayer != view.layer && [view.layer animationForKey:AxsDialMateBatteryBreathAnimKey]) {
+        [view.layer removeAnimationForKey:AxsDialMateBatteryBreathAnimKey];
+    }
+    if (fillLayer && targetLayer != fillLayer && [fillLayer animationForKey:AxsDialMateBatteryBreathAnimKey]) {
+        [fillLayer removeAnimationForKey:AxsDialMateBatteryBreathAnimKey];
+    }
+    if (bodyLayer && targetLayer != bodyLayer && [bodyLayer animationForKey:AxsDialMateBatteryBreathAnimKey]) {
+        [bodyLayer removeAnimationForKey:AxsDialMateBatteryBreathAnimKey];
+    }
+
+    BOOL hasAnim = ([targetLayer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil);
     if (breath) {
+        NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
+        UIColor *glowColor = axs_dialmate_batteryBreathCustomColor(settings) ?: [UIColor systemGreenColor];
+
+        view.clipsToBounds = NO;
+        view.layer.masksToBounds = NO;
+        view.layer.shadowColor = glowColor.CGColor;
+        view.layer.shadowOffset = CGSizeZero;
+        view.layer.shadowRadius = 2.8;
+        axs_dialmate_syncBatteryShadowPath(view);
+
+        NSArray<NSNumber *> *keyTimes = @[@(0.0), @(0.14), @(0.32), @(0.44), @(0.50), @(0.56), @(0.68), @(0.86), @(1.0)];
         if (!hasAnim) {
-            CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"opacity"];
-            anim.fromValue = @(1.0);
-            anim.toValue = @(0.22);
-            anim.duration = 1.35;
-            anim.autoreverses = YES;
-            anim.repeatCount = HUGE_VALF;
-            anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-            anim.removedOnCompletion = NO;
-            [view.layer addAnimation:anim forKey:AxsDialMateBatteryBreathAnimKey];
+            CAKeyframeAnimation *opacityAnim = [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+            if (kind == AxsDialMateBatteryBreathLayerFill) {
+                opacityAnim.values = @[@(1.0), @(0.90), @(0.48), @(0.16), @(0.08), @(0.16), @(0.48), @(0.90), @(1.0)];
+            } else if (kind == AxsDialMateBatteryBreathLayerBody) {
+                opacityAnim.values = @[@(1.0), @(0.92), @(0.58), @(0.30), @(0.22), @(0.30), @(0.58), @(0.92), @(1.0)];
+            } else {
+                opacityAnim.values = @[@(1.0), @(0.92), @(0.64), @(0.44), @(0.38), @(0.44), @(0.64), @(0.92), @(1.0)];
+            }
+            opacityAnim.keyTimes = keyTimes;
+            opacityAnim.duration = 2.6;
+            opacityAnim.repeatCount = HUGE_VALF;
+            opacityAnim.calculationMode = kCAAnimationCubic;
+            opacityAnim.removedOnCompletion = NO;
+            if (@available(iOS 15.0, *)) {
+                opacityAnim.preferredFrameRateRange = CAFrameRateRangeMake(20.0f, 30.0f, 30.0f);
+            }
+            [targetLayer addAnimation:opacityAnim forKey:AxsDialMateBatteryBreathAnimKey];
+        }
+
+        if (![view.layer animationForKey:AxsDialMateBatteryBreathGlowKey]) {
+            CAKeyframeAnimation *glowAnim = [CAKeyframeAnimation animationWithKeyPath:@"shadowOpacity"];
+            glowAnim.values = @[@(0.55), @(0.44), @(0.18), @(0.03), @(0.0), @(0.03), @(0.18), @(0.44), @(0.55)];
+            glowAnim.keyTimes = keyTimes;
+            glowAnim.duration = 2.6;
+            glowAnim.repeatCount = HUGE_VALF;
+            glowAnim.calculationMode = kCAAnimationCubic;
+            glowAnim.removedOnCompletion = NO;
+            if (@available(iOS 15.0, *)) {
+                glowAnim.preferredFrameRateRange = CAFrameRateRangeMake(20.0f, 30.0f, 30.0f);
+            }
+            [view.layer addAnimation:glowAnim forKey:AxsDialMateBatteryBreathGlowKey];
         }
     } else {
-        if (!hasAnim) return;
-        [view.layer removeAnimationForKey:AxsDialMateBatteryBreathAnimKey];
+        BOOL hadAny = hasAnim ||
+                      ([view.layer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil) ||
+                      ([view.layer animationForKey:AxsDialMateBatteryBreathGlowKey] != nil) ||
+                      (fillLayer && [fillLayer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil) ||
+                      (bodyLayer && [bodyLayer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil);
+        if (!hadAny && view.layer.shadowPath == NULL) return;
+        axs_dialmate_clearBatteryBreathOnLayer(targetLayer);
+        axs_dialmate_clearBatteryBreathOnLayer(view.layer);
+        if (fillLayer) axs_dialmate_clearBatteryBreathOnLayer(fillLayer);
+        if (bodyLayer) axs_dialmate_clearBatteryBreathOnLayer(bodyLayer);
+        objc_setAssociatedObject(view, &axs_dialmate_batteryShadowBoundsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if ([view respondsToSelector:@selector(_updateFillColor)]) {
         [(_UIBatteryView *)view _updateFillColor];
@@ -721,11 +897,33 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     }
 }
 
+- (BOOL)axs_dialmate_hasVisibleSpringBoardBatteryView {
+    NSArray<UIView *> *views = self.batteryViews.allObjects;
+    if (!views.count) return YES;
+    for (UIView *batView in views) {
+        if (axs_dialmate_isViewEffectivelyVisible(batView)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+- (BOOL)axs_dialmate_shouldInterceptBatteryGestureTouch {
+    if (self.isScreenBlanked) return NO;
+    if (!axs_dialmate_shouldAllowBatteryDetailGesture()) return NO;
+    UIApplication *app = UIApplication.sharedApplication;
+    id frontApp = [app respondsToSelector:@selector(_accessibilityFrontMostApplication)]
+        ? [app _accessibilityFrontMostApplication] : nil;
+    if (!frontApp && ![self axs_dialmate_hasVisibleSpringBoardBatteryView]) {
+        return NO;
+    }
+    return YES;
+}
+
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
     (void)gestureRecognizer;
     (void)touch;
-    if (self.isScreenBlanked) return NO;
-    return axs_dialmate_shouldAllowBatteryDetailGesture();
+    return [self axs_dialmate_shouldInterceptBatteryGestureTouch];
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
@@ -775,13 +973,18 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     UIWindowScene *activeScene = axs_dialmate_primaryWindowScene();
 
     if (!self.batteryGestureWindow) {
-        UIWindow *win = activeScene
-            ? [[UIWindow alloc] initWithWindowScene:activeScene]
-            : [[UIWindow alloc] initWithFrame:CGRectZero];
+        AxsDialMateBatteryGestureWindow *win = activeScene
+            ? [[AxsDialMateBatteryGestureWindow alloc] initWithWindowScene:activeScene]
+            : [[AxsDialMateBatteryGestureWindow alloc] initWithFrame:CGRectZero];
         win.windowLevel = UIWindowLevelStatusBar + 5.0;
         win.backgroundColor = UIColor.clearColor;
         win.userInteractionEnabled = YES;
         win.clipsToBounds = NO;
+        __weak AxsDialMateStatusBarClock *weakSelf = self;
+        win.axs_dialmate_shouldInterceptTouch = ^BOOL {
+            AxsDialMateStatusBarClock *strongSelf = weakSelf;
+            return strongSelf ? [strongSelf axs_dialmate_shouldInterceptBatteryGestureTouch] : NO;
+        };
         UIViewController *vc = [[UIViewController alloc] init];
         vc.view.backgroundColor = UIColor.clearColor;
         vc.view.userInteractionEnabled = YES;
@@ -802,7 +1005,7 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
         return;
     }
 
-    CGRect targetFrame = CGRectMake(MAX(0.0, screenW - 88.0), 0.0, 88.0, 52.0);
+    CGRect targetFrame = CGRectMake(MAX(0.0, screenW - 84.0), 0.0, 84.0, 44.0);
     // 优先取 UIStatusBarWindow 内真实状态栏电池图标坐标，避免动画池窗口偏左。
     UIView *preferredBat = nil;
     for (UIView *batView in self.batteryViews.allObjects) {
@@ -817,11 +1020,11 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
         CGRect converted = [preferredBat convertRect:preferredBat.bounds toCoordinateSpace:UIScreen.mainScreen.coordinateSpace];
         if (CGRectGetWidth(converted) >= 12.0 && CGRectGetHeight(converted) >= 6.0 &&
             CGRectGetMidX(converted) > screenW * 0.7 && CGRectGetMidY(converted) < 72.0) {
-            CGFloat padX = 20.0;
+            CGFloat padX = 14.0;
             CGFloat x = MAX(0.0, CGRectGetMinX(converted) - padX);
             CGFloat right = screenW;
-            CGFloat bottom = MIN(58.0, MAX(48.0, CGRectGetMaxY(converted) + 16.0));
-            targetFrame = CGRectMake(x, 0.0, MAX(64.0, right - x), bottom);
+            CGFloat bottom = MIN(48.0, MAX(36.0, CGRectGetMaxY(converted) + 8.0));
+            targetFrame = CGRectMake(x, 0.0, MAX(56.0, right - x), bottom);
         }
     }
 
@@ -890,13 +1093,25 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
 - (void)axs_dialmate_registerBatteryView:(UIView *)view {
     if (!view) return;
     if (![self.batteryViews containsObject:view]) [self.batteryViews addObject:view];
+    NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
     if (!self.batteryBreathSyncedOnce && !self.isScreenBlanked) {
-        NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
         [self axs_dialmate_syncBatteryBreathWithSettings:settings forceUpdate:NO];
     }
-    BOOL hasAnimation = [view.layer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil;
+    CALayer *breathLayer = axs_dialmate_batteryBreathTargetLayer(view, NULL);
+    BOOL hasAnimation = (breathLayer && [breathLayer animationForKey:AxsDialMateBatteryBreathAnimKey] != nil) &&
+                        ([view.layer animationForKey:AxsDialMateBatteryBreathGlowKey] != nil);
     if (hasAnimation != self.batteryBreathing) {
         [self axs_dialmate_applyBreathToView:view enabled:self.batteryBreathing];
+    }
+
+    // 电池详情手势未开启且无热区窗口时直接短路，避免状态栏更新高频查询 FBSceneManager。
+    BOOL gestureFeatureOn = axs_dialmate_sbBool(settings, @"enabled") &&
+                            axs_dialmate_sbBool(settings, @"isShowBtdetails");
+    if (!gestureFeatureOn) {
+        if (self.batteryGestureWindow) {
+            [self axs_dialmate_teardownBatteryGestureWindow];
+        }
+        return;
     }
     if (self.isScreenBlanked || !axs_dialmate_shouldAllowBatteryDetailGesture()) {
         if (self.batteryGestureWindow && !self.batteryGestureWindow.hidden) {
@@ -910,10 +1125,7 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
         CGSizeEqualToSize(self.lastBatteryGestureScreenSize, screenSize)) {
         return;
     }
-    NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
-    if (axs_dialmate_sbBool(settings, @"enabled") && axs_dialmate_sbBool(settings, @"isShowBtdetails")) {
-        [self axs_dialmate_syncBatteryDetailGestureWithSettings:settings];
-    }
+    [self axs_dialmate_syncBatteryDetailGestureWithSettings:settings];
 }
 
 - (BOOL)axs_dialmate_needsBatteryInfo:(NSDictionary *)settings {
@@ -966,7 +1178,7 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     self.timer = [NSTimer scheduledTimerWithTimeInterval:desired repeats:YES block:^(NSTimer *timer) {
         [weakSelf axs_dialmate_tickRefresh];
     }];
-    self.timer.tolerance = desired * 0.1;
+    self.timer.tolerance = (desired >= 1.5) ? (desired * 0.15) : (desired * 0.1);
     [NSRunLoop.mainRunLoop addTimer:self.timer forMode:NSRunLoopCommonModes];
 }
 
@@ -1869,12 +2081,27 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
     }
 }
 
+- (void)layoutSubviews {
+    %orig;
+    AxsDialMateStatusBarClock *clock = AxsDialMateStatusBarClock.axs_dialmate_shared;
+    if (clock.batteryBreathing) {
+        UIView *view = (UIView *)self;
+        axs_dialmate_syncBatteryShadowPath(view);
+        CALayer *breathLayer = axs_dialmate_batteryBreathTargetLayer(view, NULL);
+        if ((breathLayer && ![breathLayer animationForKey:AxsDialMateBatteryBreathAnimKey]) ||
+            ![view.layer animationForKey:AxsDialMateBatteryBreathGlowKey]) {
+            [clock axs_dialmate_applyBreathToView:view enabled:YES];
+        }
+    }
+}
+
 - (UIColor *)_batteryFillColor {
-    NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
-    if (axs_dialmate_sbBool(settings, @"enabled") && axs_dialmate_sbBool(settings, @"isBatteryBreath") &&
-        AxsDialMateStatusBarClock.axs_dialmate_shared.batteryBreathing) {
-        UIColor *custom = axs_dialmate_batteryBreathCustomColor(settings);
-        if (custom) return custom;
+    if (AxsDialMateStatusBarClock.axs_dialmate_shared.batteryBreathing) {
+        NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
+        if (axs_dialmate_sbBool(settings, @"enabled") && axs_dialmate_sbBool(settings, @"isBatteryBreath")) {
+            UIColor *custom = axs_dialmate_batteryBreathCustomColor(settings);
+            if (custom) return custom;
+        }
     }
     return %orig;
 }
@@ -1909,6 +2136,30 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
 
 %end
 
+%group AxsDialMateHomeEditingGestureGuard
+
+%hook SBHIconManager
+
+- (void)setEditing:(BOOL)editing {
+    %orig;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
+        [AxsDialMateStatusBarClock.axs_dialmate_shared axs_dialmate_syncBatteryDetailGestureWithSettings:settings];
+    });
+}
+
+- (void)setEditing:(BOOL)editing withFeedbackBehavior:(id)behavior {
+    %orig;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSDictionary *settings = [AxsDialMateConfig.axs_dialmate_shared axs_dialmate_snapshot];
+        [AxsDialMateStatusBarClock.axs_dialmate_shared axs_dialmate_syncBatteryDetailGestureWithSettings:settings];
+    });
+}
+
+%end
+
+%end
+
 %ctor {
     @autoreleasepool {
         if (![[NSBundle mainBundle].bundleIdentifier isEqualToString:@"com.apple.springboard"]) return;
@@ -1920,6 +2171,13 @@ static UIWindowScene *axs_dialmate_primaryWindowScene(void) {
             class_getInstanceMethod(sbCls, @selector(frontDisplayDidChange:)) &&
             class_getInstanceMethod(sbCls, @selector(activeInterfaceOrientationDidChangeToOrientation:willAnimateWithDuration:fromOrientation:))) {
             %init(AxsDialMateSpringBoardGestureGuard, SpringBoard = sbCls);
+        }
+
+        Class iconMgrCls = NSClassFromString(@"SBHIconManager");
+        if (iconMgrCls &&
+            class_getInstanceMethod(iconMgrCls, @selector(setEditing:)) &&
+            class_getInstanceMethod(iconMgrCls, @selector(setEditing:withFeedbackBehavior:))) {
+            %init(AxsDialMateHomeEditingGestureGuard, SBHIconManager = iconMgrCls);
         }
 
         Class statusBarCls = NSClassFromString(@"_UIStatusBar");

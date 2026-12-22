@@ -1,4 +1,11 @@
 #!/bin/sh
+case "$1" in
+    remove|deconfigure)
+        if [ -x /usr/libexec/AxsDialMateBankJBHideCtl ]; then
+            /usr/libexec/AxsDialMateBankJBHideCtl restore || exit $?
+        fi
+        ;;
+esac
 for p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
          /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
     if [ -f "$p" ]; then

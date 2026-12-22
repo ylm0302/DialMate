@@ -1,15 +1,33 @@
 #import "AxsDialMatePowerMenu.h"
 #import "AxsDialMatePaths.h"
 #import "AxsDialMatePrivate.h"
+#import "AxsDialMateRecordStore.h"
+#import <errno.h>
+#import <notify.h>
 #import <objc/message.h>
 #import <signal.h>
 #import <spawn.h>
+#import <sys/wait.h>
 
 extern char **environ;
 
-static BOOL axs_dialmate_pmRunTool(NSString *rootfsPath, NSArray<NSString *> *args) {
-    NSString *fullPath = axs_dialmate_resourcePath(rootfsPath) ?: rootfsPath;
-    if (!fullPath.length || access(fullPath.fileSystemRepresentation, X_OK) != 0) return NO;
+static NSString *axs_dialmate_pmResolveTool(NSString *rootfsPath) {
+    if (!rootfsPath.length) return nil;
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    NSString *resolved = axs_dialmate_resourcePath(rootfsPath);
+    if (resolved.length) [candidates addObject:resolved];
+    NSString *jbFallback = [@"/var/jb" stringByAppendingPathComponent:rootfsPath];
+    if (jbFallback.length && ![candidates containsObject:jbFallback]) [candidates addObject:jbFallback];
+    if (![candidates containsObject:rootfsPath]) [candidates addObject:rootfsPath];
+    for (NSString *path in candidates) {
+        if (access(path.fileSystemRepresentation, X_OK) == 0) return path;
+    }
+    return nil;
+}
+
+static BOOL axs_dialmate_pmRunToolInternal(NSString *rootfsPath, NSArray<NSString *> *args, BOOL waitForExit) {
+    NSString *fullPath = axs_dialmate_pmResolveTool(rootfsPath);
+    if (!fullPath.length) return NO;
     size_t count = args.count;
     char **argv = calloc(count + 2, sizeof(char *));
     if (!argv) return NO;
@@ -21,7 +39,19 @@ static BOOL axs_dialmate_pmRunTool(NSString *rootfsPath, NSArray<NSString *> *ar
     int status = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
     for (size_t i = 0; i < count + 1; i++) free(argv[i]);
     free(argv);
-    return status == 0;
+    if (status != 0) return NO;
+    if (!waitForExit) return YES;
+    int wstatus = 0;
+    while (waitpid(pid, &wstatus, 0) < 0 && errno == EINTR) {}
+    return WIFEXITED(wstatus) && WEXITSTATUS(wstatus) == 0;
+}
+
+static BOOL axs_dialmate_pmRunTool(NSString *rootfsPath, NSArray<NSString *> *args) {
+    return axs_dialmate_pmRunToolInternal(rootfsPath, args, NO);
+}
+
+static BOOL axs_dialmate_pmRunToolSync(NSString *rootfsPath, NSArray<NSString *> *args) {
+    return axs_dialmate_pmRunToolInternal(rootfsPath, args, YES);
 }
 
 static id axs_dialmate_pmSystemService(void) {
@@ -108,7 +138,13 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
 @property (nonatomic, strong) UIView *confirmContainer;
 @property (nonatomic, strong) UILabel *confirmTitleLabel;
 @property (nonatomic, strong) UILabel *confirmMessageLabel;
+@property (nonatomic, strong) UIView *confirmVerticalSep;
+@property (nonatomic, strong) UIButton *confirmCancelButton;
+@property (nonatomic, strong) UIButton *confirmOkButton;
+@property (nonatomic, strong) UIActivityIndicatorView *confirmSpinner;
 @property (nonatomic, copy) void (^pendingConfirmBlock)(void);
+@property (nonatomic) BOOL pendingConfirmKeepsCard;
+@property (nonatomic) BOOL isBusy;
 @property (nonatomic, readwrite) BOOL isVisible;
 @property (nonatomic) NSUInteger animGeneration;
 @end
@@ -276,6 +312,11 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
     [cOk addTarget:self action:@selector(axs_dialmate_executeConfirm) forControlEvents:UIControlEventTouchUpInside];
     [confirm addSubview:cOk];
 
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    spinner.center = CGPointMake(cardW * 0.5, 128.0);
+    spinner.hidesWhenStopped = YES;
+    [confirm addSubview:spinner];
+
     [content addSubview:confirm];
 
     self.overlayWindow = win;
@@ -285,6 +326,10 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
     self.confirmContainer = confirm;
     self.confirmTitleLabel = cTitle;
     self.confirmMessageLabel = cMsg;
+    self.confirmVerticalSep = cVsep;
+    self.confirmCancelButton = cCancel;
+    self.confirmOkButton = cOk;
+    self.confirmSpinner = spinner;
 }
 
 - (void)axs_dialmate_layoutCardForConfirm:(BOOL)confirmMode {
@@ -297,29 +342,175 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
     self.confirmContainer.hidden = !confirmMode;
 }
 
-- (void)axs_dialmate_showConfirmation:(NSString *)title message:(NSString *)message action:(void (^)(void))action {
+- (void)axs_dialmate_configureConfirmButtonsTwoButton:(BOOL)twoButton
+                                              okTitle:(NSString *)okTitle
+                                              okColor:(UIColor *)okColor
+                                                 busy:(BOOL)busy {
+    CGFloat cardW = 276.0;
+    self.isBusy = busy;
+    if (busy) {
+        self.confirmCancelButton.hidden = YES;
+        self.confirmOkButton.hidden = YES;
+        self.confirmVerticalSep.hidden = YES;
+        [self.confirmSpinner startAnimating];
+    } else {
+        [self.confirmSpinner stopAnimating];
+        self.confirmOkButton.hidden = NO;
+        [self.confirmOkButton setTitle:(okTitle ?: @"确定") forState:UIControlStateNormal];
+        [self.confirmOkButton setTitleColor:(okColor ?: UIColor.systemRedColor) forState:UIControlStateNormal];
+        if (twoButton) {
+            self.confirmCancelButton.hidden = NO;
+            self.confirmVerticalSep.hidden = NO;
+            self.confirmOkButton.frame = CGRectMake(cardW * 0.5, 104.0, cardW * 0.5, 48.0);
+        } else {
+            self.confirmCancelButton.hidden = YES;
+            self.confirmVerticalSep.hidden = YES;
+            self.confirmOkButton.frame = CGRectMake(0.0, 104.0, cardW, 48.0);
+        }
+    }
+}
+
+- (void)axs_dialmate_showConfirmation:(NSString *)title
+                              message:(NSString *)message
+                              okColor:(UIColor *)okColor
+                             keepOpen:(BOOL)keepOpen
+                               action:(void (^)(void))action {
     self.confirmTitleLabel.text = title;
     self.confirmMessageLabel.text = message;
     self.pendingConfirmBlock = action;
+    self.pendingConfirmKeepsCard = keepOpen;
+    [self axs_dialmate_configureConfirmButtonsTwoButton:YES okTitle:@"确定" okColor:okColor busy:NO];
     [UIView animateWithDuration:0.2 animations:^{
         [self axs_dialmate_layoutCardForConfirm:YES];
     }];
 }
 
-- (void)axs_dialmate_cancelConfirm {
+- (void)axs_dialmate_showConfirmation:(NSString *)title message:(NSString *)message action:(void (^)(void))action {
+    [self axs_dialmate_showConfirmation:title message:message okColor:UIColor.systemRedColor keepOpen:NO action:action];
+}
+
+- (void)axs_dialmate_showStatusTitle:(NSString *)title message:(NSString *)message busy:(BOOL)busy {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self axs_dialmate_showStatusTitle:title message:message busy:busy];
+        });
+        return;
+    }
+    if (!self.overlayWindow) return;
+    self.confirmTitleLabel.text = title;
+    self.confirmMessageLabel.text = message;
     self.pendingConfirmBlock = nil;
+    self.pendingConfirmKeepsCard = NO;
+    [self axs_dialmate_configureConfirmButtonsTwoButton:NO okTitle:@"知道了" okColor:UIColor.systemBlueColor busy:busy];
+    [self axs_dialmate_layoutCardForConfirm:YES];
+}
+
+- (void)axs_dialmate_cancelConfirm {
+    if (self.isBusy) return;
+    self.pendingConfirmBlock = nil;
+    self.pendingConfirmKeepsCard = NO;
     [UIView animateWithDuration:0.2 animations:^{
         [self axs_dialmate_layoutCardForConfirm:NO];
     }];
 }
 
 - (void)axs_dialmate_executeConfirm {
+    if (self.isBusy) return;
     void (^block)(void) = self.pendingConfirmBlock;
+    BOOL keepOpen = self.pendingConfirmKeepsCard;
     self.pendingConfirmBlock = nil;
+    self.pendingConfirmKeepsCard = NO;
+    if (keepOpen) {
+        if (block) block();
+        return;
+    }
     [self axs_dialmate_dismiss];
     if (block) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
     }
+}
+
+- (void)axs_dialmate_performUicacheRefresh {
+    NSUInteger gen = self.animGeneration;
+    [self axs_dialmate_showStatusTitle:@"正在刷新图标缓存…"
+                               message:@"正在重建应用与图标缓存，请稍候。"
+                                  busy:YES];
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL daemonAlive = axs_dialmate_pingAudioServiceSync(1.2);
+        if (daemonAlive) {
+            uint64_t prevSeq = 0;
+            (void)axs_dialmate_readUicacheState(NULL, &prevSeq);
+
+            dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+            __block AxsDialMateUicacheStatus finalStatus = AxsDialMateUicacheStatusIdle;
+            int token = NOTIFY_TOKEN_INVALID;
+            dispatch_queue_t cbQueue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+            uint32_t reg = notify_register_dispatch(AxsDialMateSystemUicacheDoneNotify.UTF8String, &token, cbQueue, ^(int t) {
+                (void)t;
+                AxsDialMateUicacheStatus st = AxsDialMateUicacheStatusIdle;
+                uint64_t seq = 0;
+                if (axs_dialmate_readUicacheState(&st, &seq) && seq > prevSeq &&
+                    (st == AxsDialMateUicacheStatusSucceeded || st == AxsDialMateUicacheStatusFailed)) {
+                    finalStatus = st;
+                    dispatch_semaphore_signal(sem);
+                }
+            });
+
+            axs_dialmate_sendUicacheCommand();
+            long waitRes = (reg == NOTIFY_STATUS_OK)
+                ? dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(60.0 * NSEC_PER_SEC)))
+                : 1;
+            if (token != NOTIFY_TOKEN_INVALID) notify_cancel(token);
+
+            // Re-read once in case state updated right before observer registration completed.
+            if (waitRes != 0) {
+                AxsDialMateUicacheStatus st = AxsDialMateUicacheStatusIdle;
+                uint64_t seq = 0;
+                if (axs_dialmate_readUicacheState(&st, &seq) && seq > prevSeq) {
+                    finalStatus = st;
+                }
+            }
+
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (gen != self.animGeneration) return;
+                if (finalStatus == AxsDialMateUicacheStatusSucceeded) {
+                    [self axs_dialmate_showStatusTitle:@"图标缓存已刷新"
+                                               message:@"正在注销桌面以应用更改…"
+                                                  busy:YES];
+                    // Fallback respring if daemon's sbreload didn't already restart SpringBoard.
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                        axs_dialmate_pmRespring();
+                    });
+                } else {
+                    [self axs_dialmate_showStatusTitle:@"刷新图标缓存失败"
+                                               message:@"未能完成 uicache，请检查 uikittools 或越狱环境。"
+                                                  busy:NO];
+                }
+            });
+            return;
+        }
+
+        // Fallback when LaunchDaemon isn't running (e.g. before first reboot or rootful without daemon).
+        BOOL forceOK = axs_dialmate_pmRunToolSync(@"/usr/bin/uicache", @[@"-a", @"-f"]);
+        BOOL allOK = axs_dialmate_pmRunToolSync(@"/usr/bin/uicache", @[@"-a"]);
+        BOOL ok = forceOK || allOK;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (gen != self.animGeneration) return;
+            if (ok) {
+                [self axs_dialmate_showStatusTitle:@"图标缓存已刷新"
+                                           message:@"正在注销桌面以应用更改…"
+                                              busy:YES];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    axs_dialmate_pmRespring();
+                });
+            } else {
+                [self axs_dialmate_showStatusTitle:@"刷新图标缓存失败"
+                                           message:@"后台服务未响应，请重启设备或检查越狱服务状态。"
+                                              busy:NO];
+            }
+        });
+    });
 }
 
 - (void)axs_dialmate_rowTapped:(UIButton *)sender {
@@ -364,12 +555,11 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
             break;
         }
         case AxsDialMatePowerActionUicache: {
-            [self axs_dialmate_showConfirmation:@"已提交刷新图标缓存"
-                                        message:@"正在后台执行 uicache -a，无需重启。"
-                                         action:nil];
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                (void)axs_dialmate_pmRunTool(@"/usr/bin/uicache", @[@"-a"]);
-            });
+            [self axs_dialmate_showConfirmation:@"确认刷新图标缓存？"
+                                        message:@"将重建应用与图标缓存，完成后自动注销桌面。"
+                                        okColor:UIColor.systemBlueColor
+                                       keepOpen:YES
+                                         action:^{ [self axs_dialmate_performUicacheRefresh]; }];
             break;
         }
         case AxsDialMatePowerActionSafeMode: {
@@ -419,6 +609,8 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
 
     self.animGeneration += 1;
     self.pendingConfirmBlock = nil;
+    self.pendingConfirmKeepsCard = NO;
+    self.isBusy = NO;
     self.isVisible = YES;
     self.overlayWindow.frame = UIScreen.mainScreen.bounds;
     [self axs_dialmate_layoutCardForConfirm:NO];
@@ -446,7 +638,9 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
     }
     if (!self.isVisible && (!self.overlayWindow || self.overlayWindow.hidden)) return;
     self.isVisible = NO;
+    self.isBusy = NO;
     self.pendingConfirmBlock = nil;
+    self.pendingConfirmKeepsCard = NO;
     self.animGeneration += 1;
     NSUInteger gen = self.animGeneration;
     [UIView animateWithDuration:0.18
@@ -469,11 +663,16 @@ typedef NS_ENUM(NSInteger, AxsDialMatePowerAction) {
         self.confirmContainer = nil;
         self.confirmTitleLabel = nil;
         self.confirmMessageLabel = nil;
+        self.confirmVerticalSep = nil;
+        self.confirmCancelButton = nil;
+        self.confirmOkButton = nil;
+        self.confirmSpinner = nil;
     }];
 }
 
 - (void)axs_dialmate_handleBackdropTap:(UITapGestureRecognizer *)gesture {
     (void)gesture;
+    if (self.isBusy) return;
     [self axs_dialmate_dismiss];
 }
 

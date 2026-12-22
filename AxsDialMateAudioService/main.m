@@ -2,14 +2,22 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <AVFoundation/AVFoundation.h>
 #import <AudioToolbox/AudioToolbox.h>
+#import <dlfcn.h>
+#import <errno.h>
 #import <notify.h>
+#import <objc/message.h>
 #import <os/log.h>
 #import <signal.h>
+#import <spawn.h>
 #import <stdio.h>
 #import <sys/stat.h>
+#import <sys/wait.h>
 #import <unistd.h>
+#import "../Sources/AxsDialMatePaths.h"
 #import "../Sources/AxsDialMateRecordStore.h"
 #import "AxsDialMateMP3Encoder.h"
+
+extern char **environ;
 
 static const AudioQueuePropertyID kAxsDialMateAQPropProcessTapObject = 'qtob'; // 0x71746f62
 static const UInt32 kAxsDialMateAQFlagProcessTap = 0x800;
@@ -222,6 +230,9 @@ static BOOL axs_dialmate_pcmHasAudioEnergy(NSString *path, int16_t *peakOut) {
 
 @interface AxsDialMateAudioDaemon : NSObject
 @property (nonatomic, strong) dispatch_queue_t workQueue;
+@property (nonatomic, strong) dispatch_queue_t systemQueue;
+@property (nonatomic) BOOL uicacheRunning;
+@property (nonatomic) uint64_t uicacheSeq;
 @property (nonatomic) BOOL recording;
 @property (nonatomic) NSTimeInterval startedAt;
 @property (nonatomic, copy) NSString *callerName;
@@ -241,6 +252,7 @@ static BOOL axs_dialmate_pcmHasAudioEnergy(NSString *path, int16_t *peakOut) {
     self = [super init];
     if (self) {
         _workQueue = dispatch_queue_create("com.axs.dialmate.audioservice.work", DISPATCH_QUEUE_SERIAL);
+        _systemQueue = dispatch_queue_create("com.axs.dialmate.audioservice.system", DISPATCH_QUEUE_SERIAL);
     }
     return self;
 }
@@ -439,6 +451,163 @@ static BOOL axs_dialmate_pcmHasAudioEnergy(NSString *path, int16_t *peakOut) {
     });
 }
 
+static NSString *axs_dialmate_findExecutable(NSString *rootfsPath) {
+    if (!rootfsPath.length) return nil;
+    NSMutableArray<NSString *> *candidates = [NSMutableArray array];
+    NSString *resolved = axs_dialmate_resourcePath(rootfsPath);
+    if (resolved.length) [candidates addObject:resolved];
+    NSString *jbFallback = [@"/var/jb" stringByAppendingPathComponent:rootfsPath];
+    if (jbFallback.length && ![candidates containsObject:jbFallback]) [candidates addObject:jbFallback];
+    if (![candidates containsObject:rootfsPath]) [candidates addObject:rootfsPath];
+    for (NSString *path in candidates) {
+        if (access(path.fileSystemRepresentation, X_OK) == 0) {
+            return path;
+        }
+    }
+    return nil;
+}
+
+static BOOL axs_dialmate_spawnWait(NSString *execPath, NSArray<NSString *> *args, int *exitCodeOut) {
+    if (exitCodeOut) *exitCodeOut = -1;
+    if (!execPath.length || access(execPath.fileSystemRepresentation, X_OK) != 0) return NO;
+    size_t count = args.count;
+    char **argv = calloc(count + 2, sizeof(char *));
+    if (!argv) return NO;
+    argv[0] = strdup(execPath.fileSystemRepresentation);
+    for (size_t i = 0; i < count; i++) {
+        argv[i + 1] = strdup(args[i].fileSystemRepresentation);
+    }
+    pid_t pid = 0;
+    int spawnErr = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
+    for (size_t i = 0; i < count + 1; i++) free(argv[i]);
+    free(argv);
+    if (spawnErr != 0) {
+        os_log_error(OS_LOG_DEFAULT, "[DialMateSystem] posix_spawn(%{public}@) failed: %d", execPath, spawnErr);
+        return NO;
+    }
+    int wstatus = 0;
+    while (waitpid(pid, &wstatus, 0) < 0 && errno == EINTR) {}
+    if (WIFEXITED(wstatus)) {
+        int code = WEXITSTATUS(wstatus);
+        if (exitCodeOut) *exitCodeOut = code;
+        return code == 0;
+    }
+    os_log_error(OS_LOG_DEFAULT, "[DialMateSystem] %{public}@ terminated abnormally (status=0x%x)", execPath, wstatus);
+    return NO;
+}
+
+static void axs_dialmate_ensureCoreServicesLoaded(void) {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        dlopen("/System/Library/Frameworks/CoreServices.framework/CoreServices", RTLD_LAZY);
+        dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
+    });
+}
+
+static NSString *axs_dialmate_findTrollStoreHelper(void) {
+    axs_dialmate_ensureCoreServicesLoaded();
+    Class proxyCls = NSClassFromString(@"LSApplicationProxy");
+    SEL proxySel = @selector(applicationProxyForIdentifier:);
+    if (proxyCls && [proxyCls respondsToSelector:proxySel]) {
+        for (NSString *bid in @[@"com.opa334.TrollStore", @"com.opa334.TrollStoreLite"]) {
+            id proxy = ((id(*)(id, SEL, id))objc_msgSend)(proxyCls, proxySel, bid);
+            if (proxy && [proxy respondsToSelector:@selector(bundleURL)]) {
+                NSURL *url = ((id(*)(id, SEL))objc_msgSend)(proxy, @selector(bundleURL));
+                if ([url isKindOfClass:[NSURL class]] && url.path.length) {
+                    NSString *helper = [url.path stringByAppendingPathComponent:@"trollstorehelper"];
+                    if (access(helper.fileSystemRepresentation, X_OK) == 0) {
+                        return helper;
+                    }
+                }
+            }
+        }
+    }
+    NSString *bundleRoot = @"/var/containers/Bundle/Application";
+    NSArray<NSString *> *uuids = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:bundleRoot error:nil];
+    for (NSString *uuid in uuids) {
+        NSString *dir = [bundleRoot stringByAppendingPathComponent:uuid];
+        for (NSString *appName in @[@"TrollStore.app", @"TrollStoreLite.app"]) {
+            NSString *helper = [[dir stringByAppendingPathComponent:appName] stringByAppendingPathComponent:@"trollstorehelper"];
+            if (access(helper.fileSystemRepresentation, X_OK) == 0) {
+                return helper;
+            }
+        }
+    }
+    return nil;
+}
+
+static BOOL axs_dialmate_rebuildLSFallback(void) {
+    axs_dialmate_ensureCoreServicesLoaded();
+    Class wsCls = NSClassFromString(@"LSApplicationWorkspace");
+    if (!wsCls || ![wsCls respondsToSelector:@selector(defaultWorkspace)]) return NO;
+    id ws = ((id(*)(id, SEL))objc_msgSend)(wsCls, @selector(defaultWorkspace));
+    SEL sel = @selector(_LSPrivateRebuildApplicationDatabasesForSystemApps:internal:user:);
+    if (!ws || ![ws respondsToSelector:sel]) return NO;
+    return ((BOOL(*)(id, SEL, BOOL, BOOL, BOOL))objc_msgSend)(ws, sel, YES, YES, NO);
+}
+
+- (void)axs_dialmate_handleUicache {
+    dispatch_async(self.systemQueue, ^{
+        if (self.uicacheRunning) return;
+        self.uicacheRunning = YES;
+        self.uicacheSeq += 1;
+        uint64_t seq = self.uicacheSeq;
+        axs_dialmate_publishUicacheState(AxsDialMateUicacheStatusRunning, seq);
+        os_log(OS_LOG_DEFAULT, "[DialMateSystem] Starting icon cache rebuild (seq=%llu, uid=%d)", seq, geteuid());
+
+        // Locate trollstorehelper before rebuilding LS database (which unregisters system-registered TS apps).
+        NSString *tsHelperPath = axs_dialmate_findTrollStoreHelper();
+        NSString *uicachePath = axs_dialmate_findExecutable(@"/usr/bin/uicache");
+        NSString *killallPath = axs_dialmate_findExecutable(@"/usr/bin/killall");
+
+        // Remove stale on-disk icon cache and reset iconservicesagent so it drops any open cache mapping.
+        NSString *iconsCachePath = @"/var/containers/Shared/SystemGroup/systemgroup.com.apple.lsd.iconscache/Library/Caches/com.apple.IconsCache";
+        [[NSFileManager defaultManager] removeItemAtPath:iconsCachePath error:nil];
+        if (killallPath.length) {
+            (void)axs_dialmate_spawnWait(killallPath, @[@"-TERM", @"iconservicesagent"], NULL);
+        }
+
+        BOOL ok = NO;
+        if (uicachePath.length) {
+            int forceRC = -1;
+            BOOL forceOK = axs_dialmate_spawnWait(uicachePath, @[@"-a", @"-f"], &forceRC);
+            if (!forceOK) {
+                os_log_error(OS_LOG_DEFAULT, "[DialMateSystem] uicache -a -f exited %d, trying LS fallback", forceRC);
+                forceOK = axs_dialmate_rebuildLSFallback();
+            }
+            // On Procursus rootless/rootful, `uicache -a -f` returns early after rebuilding system apps
+            // without re-registering jailbreak apps, so always follow with `uicache -a`.
+            int allRC = -1;
+            BOOL allOK = axs_dialmate_spawnWait(uicachePath, @[@"-a"], &allRC);
+            ok = forceOK || allOK;
+            os_log(OS_LOG_DEFAULT, "[DialMateSystem] uicache done (forceOK=%d rc=%d, allOK=%d rc=%d)",
+                   forceOK, forceRC, allOK, allRC);
+        } else {
+            ok = axs_dialmate_rebuildLSFallback();
+            os_log(OS_LOG_DEFAULT, "[DialMateSystem] uicache binary not found, LS fallback ok=%d", ok);
+        }
+
+        if (tsHelperPath.length) {
+            int tsRC = -1;
+            BOOL tsOK = axs_dialmate_spawnWait(tsHelperPath, @[@"refresh"], &tsRC);
+            os_log(OS_LOG_DEFAULT, "[DialMateSystem] trollstorehelper refresh ok=%d rc=%d", tsOK, tsRC);
+        }
+
+        axs_dialmate_publishUicacheState(ok ? AxsDialMateUicacheStatusSucceeded : AxsDialMateUicacheStatusFailed, seq);
+        self.uicacheRunning = NO;
+
+        if (ok) {
+            usleep(350000);
+            NSString *sbreloadPath = axs_dialmate_findExecutable(@"/usr/bin/sbreload");
+            if (sbreloadPath.length) {
+                (void)axs_dialmate_spawnWait(sbreloadPath, @[], NULL);
+            } else if (killallPath.length) {
+                (void)axs_dialmate_spawnWait(killallPath, @[@"-TERM", @"SpringBoard"], NULL);
+            }
+        }
+    });
+}
+
 @end
 
 static AxsDialMateAudioDaemon *gDaemon = nil;
@@ -456,6 +625,8 @@ static void axs_dialmate_darwinCallback(CFNotificationCenterRef center, void *ob
     } else if ([notifyName isEqualToString:AxsDialMateRecordCmdPingNotify]) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
             (__bridge CFStringRef)AxsDialMateRecordPongNotify, NULL, NULL, true);
+    } else if ([notifyName isEqualToString:AxsDialMateSystemCmdUicacheNotify]) {
+        [gDaemon axs_dialmate_handleUicache];
     }
 }
 
@@ -485,6 +656,7 @@ int main(int argc, char *argv[]) {
             AxsDialMateRecordCmdStopNotify,
             AxsDialMateRecordCmdToggleNotify,
             AxsDialMateRecordCmdPingNotify,
+            AxsDialMateSystemCmdUicacheNotify,
         ];
         for (NSString *n in names) {
             CFNotificationCenterAddObserver(center, NULL, axs_dialmate_darwinCallback,

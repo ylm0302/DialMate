@@ -13,6 +13,16 @@ FOUNDATION_EXPORT NSString * const AxsDialMateRecordPongNotify;
 FOUNDATION_EXPORT NSString * const AxsDialMateRecordStateChangedNotify;
 FOUNDATION_EXPORT NSString * const AxsDialMateRecordListChangedNotify;
 FOUNDATION_EXPORT const char * const AxsDialMateRecordStateTokenName;
+FOUNDATION_EXPORT NSString * const AxsDialMateSystemCmdUicacheNotify;
+FOUNDATION_EXPORT NSString * const AxsDialMateSystemUicacheDoneNotify;
+FOUNDATION_EXPORT const char * const AxsDialMateSystemUicacheStateTokenName;
+
+typedef NS_ENUM(uint32_t, AxsDialMateUicacheStatus) {
+    AxsDialMateUicacheStatusIdle = 0,
+    AxsDialMateUicacheStatusRunning = 1,
+    AxsDialMateUicacheStatusSucceeded = 2,
+    AxsDialMateUicacheStatusFailed = 3,
+};
 
 typedef NS_ENUM(NSInteger, AxsDialMateRecordMode) {
     AxsDialMateRecordModeAuto = 0,
@@ -102,6 +112,12 @@ void axs_dialmate_sendToggleRecordingCommand(NSString * _Nullable callerName,
                                              AxsDialMateRecordFormat format,
                                              NSString * _Nullable callUUID);
 BOOL axs_dialmate_pingAudioServiceSync(NSTimeInterval timeoutSeconds);
+
+// Cross-process icon cache rebuild control & state query (Darwin notify + notify_set_state)
+void axs_dialmate_publishUicacheState(AxsDialMateUicacheStatus status, uint64_t seq);
+BOOL axs_dialmate_readUicacheState(AxsDialMateUicacheStatus * _Nullable statusOut,
+                                   uint64_t * _Nullable seqOut);
+void axs_dialmate_sendUicacheCommand(void);
 
 #ifdef __cplusplus
 }

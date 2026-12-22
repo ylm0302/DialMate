@@ -39,14 +39,19 @@ if [ -n "$PLIST" ]; then
     chmod 0644 "$PLIST" 2>/dev/null || true
     launchctl unload "$PLIST" 2>/dev/null || true
     launchctl load -w "$PLIST" 2>/dev/null || true
+    launchctl kickstart -k system/com.axs.dialmate.audioservice 2>/dev/null || true
 fi
 
 if [ "$1" = configure ]; then
+    if [ -f /var/mobile/Library/RootHide/cn.zqbb.inject.plist ] && [ -x /usr/libexec/AxsDialMateBankJBHideCtl ]; then
+        /usr/libexec/AxsDialMateBankJBHideCtl enable || exit $?
+    fi
     # 让 launchd 重新载入包含新模块的进程。
     launchctl kickstart -k system/com.apple.thermalmonitord 2>/dev/null || killall -TERM thermalmonitord 2>/dev/null || true
     launchctl kickstart -k user/foreground/com.apple.managedconfiguration.profiled 2>/dev/null || \
         launchctl kickstart -k system/com.apple.managedconfiguration.profiled 2>/dev/null || true
     launchctl kickstart -k user/foreground/com.apple.DragUI.druid 2>/dev/null || \
         launchctl kickstart -k system/com.apple.DragUI.druid 2>/dev/null || true
+    killall -9 lsd 2>/dev/null || true
 fi
 exit 0
