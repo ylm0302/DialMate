@@ -2,7 +2,11 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
+#import <errno.h>
+#import <fcntl.h>
+#import <stdio.h>
 #import <sys/stat.h>
+#import <unistd.h>
 #import "AxsDialMatePaths.h"
 
 static NSString * const AxsDialMatePreferencesDomain = @"com.axs.dialmate";
@@ -10,14 +14,10 @@ static NSString * const AxsDialMatePreferencesChanged = @"com.axs.dialmate.prefe
 
 static inline NSDictionary *axs_dialmate_readPreferences(void) {
     NSString *path = axs_dialmate_preferencesPath();
-    NSDictionary *values = path.length > 0 ? [NSDictionary dictionaryWithContentsOfFile:path] : nil;
-    if ([values isKindOfClass:[NSDictionary class]]) {
-        return values;
-    }
-    // Compatibility fallback, not a second writable file location.
-    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:AxsDialMatePreferencesDomain];
-    [defaults synchronize];
-    return [defaults persistentDomainForName:AxsDialMatePreferencesDomain] ?: @{};
+    if (path.length == 0) return @{};
+    // Read the canonical plist directly so cfprefsd never shadows or flushes stale partial state.
+    NSDictionary *values = [NSDictionary dictionaryWithContentsOfFile:path];
+    return [values isKindOfClass:[NSDictionary class]] ? values : @{};
 }
 
 // The PreferenceBundle is the only caller allowed to write.
@@ -30,21 +30,73 @@ static inline BOOL axs_dialmate_replacePreferences(NSDictionary *values, NSError
         }
         return NO;
     }
-    NSFileManager *manager = [NSFileManager defaultManager];
-    if (![manager createDirectoryAtPath:[path stringByDeletingLastPathComponent]
-            withIntermediateDirectories:YES attributes:nil error:error]) {
-        return NO;
+    @synchronized(AxsDialMatePreferencesDomain) {
+        NSFileManager *manager = [NSFileManager defaultManager];
+        NSString *dir = [path stringByDeletingLastPathComponent];
+        if (![manager createDirectoryAtPath:dir
+                withIntermediateDirectories:YES attributes:nil error:error]) {
+            return NO;
+        }
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:values
+                             format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
+        if (!data) return NO;
+
+        NSString *tmpPath = [NSString stringWithFormat:@"%@.%d.%p.tmp", path, getpid(), (void *)values];
+        const char *tmpCPath = tmpPath.fileSystemRepresentation;
+        const char *dstCPath = path.fileSystemRepresentation;
+        int fd = open(tmpCPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0) {
+            if (error) {
+                *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno
+                                        userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Failed to open temp preferences file: %s", strerror(errno)]}];
+            }
+            return NO;
+        }
+
+        const uint8_t *bytes = (const uint8_t *)data.bytes;
+        NSUInteger remaining = data.length;
+        BOOL writeOK = YES;
+        while (remaining > 0) {
+            ssize_t written = write(fd, bytes, remaining);
+            if (written < 0) {
+                if (errno == EINTR) continue;
+                writeOK = NO;
+                break;
+            }
+            bytes += written;
+            remaining -= (NSUInteger)written;
+        }
+        int savedErr = writeOK ? 0 : errno;
+        if (writeOK && fchmod(fd, 0644) != 0) {
+            writeOK = NO;
+            savedErr = errno;
+        }
+        if (writeOK && fsync(fd) != 0) {
+            writeOK = NO;
+            savedErr = errno;
+        }
+        if (close(fd) != 0 && writeOK) {
+            writeOK = NO;
+            savedErr = errno;
+        }
+        if (!writeOK) {
+            unlink(tmpCPath);
+            if (error) {
+                *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:savedErr
+                                        userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Failed to write preferences file: %s", strerror(savedErr)]}];
+            }
+            return NO;
+        }
+        if (rename(tmpCPath, dstCPath) != 0) {
+            savedErr = errno;
+            unlink(tmpCPath);
+            if (error) {
+                *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:savedErr
+                                        userInfo:@{NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Failed to replace preferences file: %s", strerror(savedErr)]}];
+            }
+            return NO;
+        }
     }
-    NSData *data = [NSPropertyListSerialization dataWithPropertyList:values
-                         format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
-    if (!data || ![data writeToFile:path options:NSDataWritingAtomic error:error]) {
-        return NO;
-    }
-    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:AxsDialMatePreferencesDomain];
-    // Mirror the whole snapshot so cfprefsd cannot flush stale unrelated keys.
-    [defaults setPersistentDomain:values forName:AxsDialMatePreferencesDomain];
-    [defaults synchronize];
-    chmod(path.fileSystemRepresentation, 0644);
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
         (__bridge CFStringRef)AxsDialMatePreferencesChanged, NULL, NULL, true);
     return YES;
@@ -63,24 +115,26 @@ static inline BOOL axs_dialmate_writePreference(NSString *key, id value, NSError
         }
         return NO;
     }
-    NSFileManager *manager = [NSFileManager defaultManager];
-    NSMutableDictionary *values;
-    if ([manager fileExistsAtPath:path]) {
-        NSData *existing = [NSData dataWithContentsOfFile:path options:0 error:error];
-        id decoded = existing ? [NSPropertyListSerialization propertyListWithData:existing
-                         options:NSPropertyListMutableContainers format:NULL error:error] : nil;
-        if (![decoded isKindOfClass:[NSDictionary class]]) {
-            if (error && !*error) {
-                *error = [NSError errorWithDomain:AxsDialMatePreferencesDomain code:2
-                                        userInfo:@{NSLocalizedDescriptionKey: @"Preferences are not a dictionary"}];
+    @synchronized(AxsDialMatePreferencesDomain) {
+        NSFileManager *manager = [NSFileManager defaultManager];
+        NSMutableDictionary *values;
+        if ([manager fileExistsAtPath:path]) {
+            NSData *existing = [NSData dataWithContentsOfFile:path options:0 error:error];
+            id decoded = existing ? [NSPropertyListSerialization propertyListWithData:existing
+                             options:NSPropertyListMutableContainers format:NULL error:error] : nil;
+            if (![decoded isKindOfClass:[NSDictionary class]]) {
+                if (error && !*error) {
+                    *error = [NSError errorWithDomain:AxsDialMatePreferencesDomain code:2
+                                            userInfo:@{NSLocalizedDescriptionKey: @"Preferences are not a dictionary"}];
+                }
+                return NO;
             }
-            return NO;
+            values = [decoded mutableCopy];
+        } else {
+            values = [NSMutableDictionary dictionary];
         }
-        values = [decoded mutableCopy];
-    } else {
-        values = [axs_dialmate_readPreferences() mutableCopy];
+        if (value) values[key] = value;
+        else [values removeObjectForKey:key];
+        return axs_dialmate_replacePreferences(values, error);
     }
-    if (value) values[key] = value;
-    else [values removeObjectForKey:key];
-    return axs_dialmate_replacePreferences(values, error);
 }

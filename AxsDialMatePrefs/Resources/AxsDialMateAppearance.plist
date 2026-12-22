@@ -186,6 +186,74 @@
 			<key>label</key>
 			<string>禁用桌面资源库</string>
 		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>动画速度</string>
+			<key>footerText</key>
+			<string>仅作用于桌面与系统界面（SpringBoard），不影响第三方 App；实时生效、无需注销，关闭即恢复默认速度。倍率越大越快（1.0x 为原速，低于 1.0x 为慢放）。「同时加速常规过渡动画」会额外加速弹窗等常规 UIKit 过渡（含插件自身菜单），若个别动画异常可关闭该选项。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isFastAnimation</string>
+			<key>label</key>
+			<string>加速桌面与系统动画</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>AxsDialMateSliderCell</string>
+			<key>decimals</key>
+			<integer>1</integer>
+			<key>default</key>
+			<real>2.0</real>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>animationSpeed</string>
+			<key>label</key>
+			<string>动画速度倍率</string>
+			<key>max</key>
+			<real>5.0</real>
+			<key>min</key>
+			<real>0.5</real>
+			<key>step</key>
+			<real>0.1</real>
+			<key>valueSuffix</key>
+			<string>x</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isFastAnimationNoBounce</string>
+			<key>label</key>
+			<string>减弱弹性回弹</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.axs.dialmate</string>
+			<key>key</key>
+			<string>isFastAnimationUIKit</string>
+			<key>label</key>
+			<string>同时加速常规过渡动画</string>
+		</dict>
 	</array>
 </dict>
 </plist>

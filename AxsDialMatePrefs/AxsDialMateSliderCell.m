@@ -76,10 +76,48 @@
     [self axs_dialmate_updateLabel];
 }
 
+- (double)axs_dialmate_stepValue {
+    id raw = [self.specifier propertyForKey:@"step"];
+    if ([raw isKindOfClass:[NSNumber class]]) {
+        double step = [raw doubleValue];
+        if (isfinite(step) && step > 0.0) return step;
+    }
+    return 1.0;
+}
+
+- (NSInteger)axs_dialmate_decimals {
+    id raw = [self.specifier propertyForKey:@"decimals"];
+    if ([raw isKindOfClass:[NSNumber class]]) {
+        NSInteger d = [raw integerValue];
+        if (d >= 0 && d <= 4) return d;
+    }
+    double step = [self axs_dialmate_stepValue];
+    if (step < 1.0) {
+        NSInteger derived = (NSInteger)ceil(-log10(step) - 1e-9);
+        return MAX(1, MIN(4, derived));
+    }
+    return 0;
+}
+
+- (double)axs_dialmate_snappedValue:(double)value {
+    double minimum = [[self.specifier propertyForKey:@"min"] doubleValue];
+    double maximum = [[self.specifier propertyForKey:@"max"] doubleValue];
+    if (!isfinite(minimum)) minimum = 0.0;
+    if (!isfinite(maximum) || maximum <= minimum) maximum = minimum + 1.0;
+    if (!isfinite(value)) value = minimum;
+    double step = [self axs_dialmate_stepValue];
+    double snapped = round(value / step) * step;
+    snapped = fmax(minimum, fmin(maximum, snapped));
+    if (fabs(snapped) < 1e-7) snapped = 0.0;
+    return snapped;
+}
+
 - (void)axs_dialmate_updateLabel {
-    double rounded = round(self.slider.value);
-    if (fabs(rounded) < 0.5) rounded = 0.0;
-    NSString *text = [NSString stringWithFormat:@"%.0f", rounded];
+    double snapped = [self axs_dialmate_snappedValue:self.slider.value];
+    NSInteger decimals = [self axs_dialmate_decimals];
+    id suffixObj = [self.specifier propertyForKey:@"valueSuffix"];
+    NSString *suffix = [suffixObj isKindOfClass:[NSString class]] ? suffixObj : @"";
+    NSString *text = [NSString stringWithFormat:@"%.*f%@", (int)decimals, snapped, suffix];
     self.valueLabel.text = text;
     self.slider.accessibilityValue = text;
 }
@@ -92,11 +130,10 @@
 }
 
 - (void)axs_dialmate_sliderCommitted:(UISlider *)sender {
-    double rounded = round(sender.value);
-    if (fabs(rounded) < 0.5) rounded = 0.0;
-    sender.value = rounded;
+    double snapped = [self axs_dialmate_snappedValue:sender.value];
+    sender.value = snapped;
     [self axs_dialmate_updateLabel];
-    [self.handler axs_dialmate_setSliderValue:rounded specifier:self.specifier];
+    [self.handler axs_dialmate_setSliderValue:snapped specifier:self.specifier];
 }
 
 @end

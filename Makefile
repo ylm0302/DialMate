@@ -8,7 +8,7 @@ include AxsDialMateBuild.mk
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = AxsDialMate AxsDialMateThermal AxsDialMateDaemons AxsDialMateJBHide
-AxsDialMate_FILES = Hooks/AxsDialMateMain.xm Hooks/AxsDialMateCallLocation.xm Hooks/AxsDialMatePhoneRecordTab.xm Hooks/AxsDialMateStatusBar.xm Hooks/AxsDialMateSpringBoard.xm Hooks/AxsDialMateSystemOps.xm $(wildcard Sources/*.m)
+AxsDialMate_FILES = Hooks/AxsDialMateMain.xm Hooks/AxsDialMateCallLocation.xm Hooks/AxsDialMatePhoneRecordTab.xm Hooks/AxsDialMateStatusBar.xm Hooks/AxsDialMateSpringBoard.xm Hooks/AxsDialMateAnimation.xm Hooks/AxsDialMateSystemOps.xm $(wildcard Sources/*.m)
 AxsDialMate_CFLAGS = -fobjc-arc -I./Headers -I./Sources
 AxsDialMate_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore Contacts CallKit AudioToolbox AVFoundation
 AxsDialMate_LIBRARIES = substrate sqlite3
