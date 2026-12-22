@@ -27,7 +27,7 @@ static void axs_dialmate_preferencesDidChange(CFNotificationCenterRef center, vo
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _reloadQueue = dispatch_queue_create("com.axs.dialmate.preferences", DISPATCH_QUEUE_SERIAL);
+        _reloadQueue = dispatch_queue_create("com.nelson.dialmate.preferences", DISPATCH_QUEUE_SERIAL);
         [self axs_dialmate_reload];
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
             (__bridge const void *)self, axs_dialmate_preferencesDidChange,

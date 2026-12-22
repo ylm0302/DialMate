@@ -86,7 +86,7 @@ static void axs_dialmate_inCallToggleNotifyCallback(CFNotificationCenterRef cent
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _callQueue = dispatch_queue_create("com.axs.dialmate.calls", DISPATCH_QUEUE_SERIAL);
+        _callQueue = dispatch_queue_create("com.nelson.dialmate.calls", DISPATCH_QUEUE_SERIAL);
         _states = [[AxsDialMateCallState alloc] init];
         _connectedCallUUIDs = [NSMutableSet set];
         _callMetaCache = [NSMutableDictionary dictionary];

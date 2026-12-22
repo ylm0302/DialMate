@@ -9,8 +9,8 @@
 #import <unistd.h>
 #import "AxsDialMatePaths.h"
 
-static NSString * const AxsDialMatePreferencesDomain = @"com.axs.dialmate";
-static NSString * const AxsDialMatePreferencesChanged = @"com.axs.dialmate.preferences-changed";
+static NSString * const AxsDialMatePreferencesDomain = @"com.nelson.dialmate";
+static NSString * const AxsDialMatePreferencesChanged = @"com.nelson.dialmate.preferences-changed";
 
 static inline NSDictionary *axs_dialmate_readPreferences(void) {
     NSString *path = axs_dialmate_preferencesPath();

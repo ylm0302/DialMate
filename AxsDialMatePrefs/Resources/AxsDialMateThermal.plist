@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isThermalCPUProtection</string>
 			<key>label</key>
@@ -32,7 +32,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isThermalBrightnessProtection</string>
 			<key>label</key>
@@ -44,7 +44,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isThermalAdviceHidden</string>
 			<key>label</key>
@@ -56,7 +56,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isThermalCPUPowerUnlock</string>
 			<key>label</key>

@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowCPUFrequency</string>
 			<key>label</key>
@@ -34,7 +34,7 @@
 			<key>default</key>
 			<real>12</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>cpuFrequencyPosX</string>
 			<key>label</key>
@@ -52,7 +52,7 @@
 			<key>default</key>
 			<real>38</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>cpuFrequencyPosY</string>
 			<key>label</key>
@@ -76,7 +76,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>CarrierName</string>
 			<key>label</key>
@@ -92,7 +92,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isRep4GText</string>
 			<key>label</key>
@@ -104,7 +104,7 @@
 			<key>default</key>
 			<string>5G</string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>SignalText</string>
 			<key>label</key>

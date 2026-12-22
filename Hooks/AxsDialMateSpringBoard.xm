@@ -29,7 +29,7 @@ static dispatch_queue_t axs_dialmate_repairBadgeQueue(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        queue = dispatch_queue_create("com.axs.dialmate.unknownpart.badge", DISPATCH_QUEUE_SERIAL);
+        queue = dispatch_queue_create("com.nelson.dialmate.unknownpart.badge", DISPATCH_QUEUE_SERIAL);
     });
     return queue;
 }

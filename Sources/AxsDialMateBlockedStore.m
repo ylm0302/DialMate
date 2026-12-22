@@ -4,7 +4,7 @@
 #import <sys/stat.h>
 #import <unistd.h>
 
-NSString * const AxsDialMateBlockedListChangedNotify = @"com.axs.dialmate.blocked.list-changed";
+NSString * const AxsDialMateBlockedListChangedNotify = @"com.nelson.dialmate.blocked.list-changed";
 
 // 复用 MobilePhone.app 沙盒拥有读写权限的 /var/mobile/Media/Recordings/DialMate/ 目录，
 // 确保 SpringBoard（写入）、MobilePhone（最近通话标记+拦截记录页）与 Settings（管理查看）均可读写。

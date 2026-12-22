@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowBtdetails</string>
 			<key>label</key>
@@ -38,7 +38,7 @@
 			<key>default</key>
 			<integer>3</integer>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>btShowGestureType</string>
 			<key>validTitles</key>
@@ -66,7 +66,7 @@
 			<key>default</key>
 			<integer>3</integer>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>ShowBtWinStyle</string>
 			<key>validTitles</key>
@@ -104,7 +104,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isBatteryBreath</string>
 			<key>label</key>
@@ -116,7 +116,7 @@
 			<key>default</key>
 			<string>#34C759</string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>batteryBreathColor</string>
 			<key>label</key>
@@ -132,7 +132,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isLockAutoLowPower</string>
 			<key>label</key>
@@ -144,7 +144,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isAllowLowPowerAutoLock</string>
 			<key>label</key>
@@ -164,7 +164,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowBTDL</string>
 			<key>label</key>
@@ -176,7 +176,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowWats</string>
 			<key>label</key>
@@ -188,7 +188,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowBTDW</string>
 			<key>label</key>
@@ -200,7 +200,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batterySeparateToggle</string>
 			<key>key</key>
@@ -216,7 +216,7 @@
 			<key>default</key>
 			<real>316</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryInfoPosX</string>
 			<key>key</key>
@@ -236,7 +236,7 @@
 			<key>default</key>
 			<real>38</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryInfoPosY</string>
 			<key>key</key>
@@ -256,7 +256,7 @@
 			<key>default</key>
 			<real>316</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryCurrentPosX</string>
 			<key>key</key>
@@ -276,7 +276,7 @@
 			<key>default</key>
 			<real>38</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryCurrentPosY</string>
 			<key>key</key>
@@ -296,7 +296,7 @@
 			<key>default</key>
 			<real>316</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryPowerPosX</string>
 			<key>key</key>
@@ -316,7 +316,7 @@
 			<key>default</key>
 			<real>51</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryPowerPosY</string>
 			<key>key</key>
@@ -336,7 +336,7 @@
 			<key>default</key>
 			<real>316</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryTemperaturePosX</string>
 			<key>key</key>
@@ -356,7 +356,7 @@
 			<key>default</key>
 			<real>64</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>id</key>
 			<string>batteryTemperaturePosY</string>
 			<key>key</key>

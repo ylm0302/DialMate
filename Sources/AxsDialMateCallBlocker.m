@@ -42,7 +42,7 @@ static const int AxsDialMateDisconnectReasonFiltered = 4;
     self = [super init];
     if (self) {
         _blockedUUIDs = [NSMutableOrderedSet orderedSet];
-        _lockQueue = dispatch_queue_create("com.axs.dialmate.blocker", DISPATCH_QUEUE_SERIAL);
+        _lockQueue = dispatch_queue_create("com.nelson.dialmate.blocker", DISPATCH_QUEUE_SERIAL);
         [AxsDialMateConfig axs_dialmate_shared];
 
         NSString *notificationName = @"TUCallCenterCallStatusChangedNotification";
@@ -138,7 +138,7 @@ static id axs_dialmate_liveNotificationDispatcher(void) {
     id request = ((FactoryFn)objc_msgSend)(reqCls, factorySel,
                                            @"com.apple.mobilephone",
                                            reqID,
-                                           @"com.axs.dialmate.blocked",
+                                           @"com.nelson.dialmate.blocked",
                                            title,
                                            message,
                                            [NSDate date],
@@ -168,7 +168,7 @@ static id axs_dialmate_liveNotificationDispatcher(void) {
 
     NSString *title = [NSString stringWithFormat:@"未接来电 · 已拦截（%@）", axs_dialmate_blockReasonTitle(reason)];
     NSString *body = [bodyParts componentsJoinedByString:@"  "];
-    NSString *reqID = [NSString stringWithFormat:@"axs.dialmate.blocked.%@", NSUUID.UUID.UUIDString];
+    NSString *reqID = [NSString stringWithFormat:@"nelson.dialmate.blocked.%@", NSUUID.UUID.UUIDString];
 
     if (![self axs_dialmate_postNCNotificationWithID:reqID title:title message:body]) {
         os_log(OS_LOG_DEFAULT, "[DialMate] 无法获取 NCNotificationDispatcher 投递拦截通知");

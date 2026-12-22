@@ -24,7 +24,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -42,7 +42,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -54,7 +54,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 		</dict>
 	</array>
 </dict>

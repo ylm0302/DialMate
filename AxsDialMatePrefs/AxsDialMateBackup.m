@@ -1,6 +1,6 @@
 #import "AxsDialMateBackup.h"
 
-static NSString * const AxsDialMateBackupErrorDomain = @"com.axs.dialmate.backup";
+static NSString * const AxsDialMateBackupErrorDomain = @"com.nelson.dialmate.backup";
 static NSString * const AxsDialMateDefaultBackupDirectory = @"/var/mobile/Documents/DialMate/Backup";
 static NSString * const AxsDialMateSingleBackupFileName = @"DialMate_Backup.plist";
 

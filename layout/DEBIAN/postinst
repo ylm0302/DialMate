@@ -20,15 +20,37 @@ if [ -d "$OLD_DIR" ]; then
         fi
     done
 fi
+# Migrate legacy preferences from com.axs.dialmate.plist to com.nelson.dialmate.plist
+for pref_dir in /var/mobile/Library/Preferences /var/jb/var/mobile/Library/Preferences; do
+    [ -d "$pref_dir" ] || continue
+    real_dir="$(readlink -f "$pref_dir" 2>/dev/null || echo "$pref_dir")"
+    OLD_PREF="$real_dir/com.axs.dialmate.plist"
+    NEW_PREF="$real_dir/com.nelson.dialmate.plist"
+    if [ -f "$OLD_PREF" ] && [ ! -f "$NEW_PREF" ]; then
+        cp -p "$OLD_PREF" "$NEW_PREF" 2>/dev/null || true
+    fi
+done
 # Ensure preference file is readable by sandboxed system apps (InCallService / MobilePhone)
-for pref in /var/mobile/Library/Preferences/com.axs.dialmate.plist \
-            /var/jb/var/mobile/Library/Preferences/com.axs.dialmate.plist; do
-    [ -f "$pref" ] && chmod 0644 "$pref" 2>/dev/null || true
+for pref_dir in /var/mobile/Library/Preferences /var/jb/var/mobile/Library/Preferences; do
+    [ -d "$pref_dir" ] || continue
+    real_dir="$(readlink -f "$pref_dir" 2>/dev/null || echo "$pref_dir")"
+    pref="$real_dir/com.nelson.dialmate.plist"
+    if [ -f "$pref" ]; then
+        chown 501:501 "$pref" 2>/dev/null || true
+        chmod 0644 "$pref" 2>/dev/null || true
+    fi
 done
 
+# Unload legacy LaunchDaemon label if still loaded from com.axs.dialmate
+for old_p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
+             /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
+    [ -f "$old_p" ] && launchctl unload "$old_p" 2>/dev/null || true
+done
+launchctl bootout system/com.axs.dialmate.audioservice 2>/dev/null || true
+
 PLIST=""
-for p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
-         /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
+for p in /Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist \
+         /var/jb/Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist; do
     if [ -f "$p" ]; then
         PLIST="$p"
         break
@@ -39,7 +61,7 @@ if [ -n "$PLIST" ]; then
     chmod 0644 "$PLIST" 2>/dev/null || true
     launchctl unload "$PLIST" 2>/dev/null || true
     launchctl load -w "$PLIST" 2>/dev/null || true
-    launchctl kickstart -k system/com.axs.dialmate.audioservice 2>/dev/null || true
+    launchctl kickstart -k system/com.nelson.dialmate.audioservice 2>/dev/null || true
 fi
 
 if [ "$1" = configure ]; then

@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isLanJieHook</string>
 			<key>label</key>
@@ -32,7 +32,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isBlockNotify</string>
 			<key>label</key>
@@ -44,7 +44,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isSeparateBlockedHistory</string>
 			<key>label</key>
@@ -72,7 +72,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookSaoRao</string>
 			<key>label</key>
@@ -84,7 +84,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookZJ</string>
 			<key>label</key>
@@ -96,7 +96,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookJR</string>
 			<key>label</key>
@@ -108,7 +108,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookGG</string>
 			<key>label</key>
@@ -120,7 +120,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookZP</string>
 			<key>label</key>
@@ -132,7 +132,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookBX</string>
 			<key>label</key>
@@ -144,7 +144,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookWLDH</string>
 			<key>label</key>
@@ -180,7 +180,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookWZHM</string>
 			<key>label</key>
@@ -192,7 +192,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookJWInCall</string>
 			<key>label</key>
@@ -204,7 +204,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHookContact</string>
 			<key>label</key>
@@ -224,7 +224,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>blocklist</string>
 			<key>label</key>
@@ -240,7 +240,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>whitelist</string>
 			<key>label</key>

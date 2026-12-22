@@ -172,6 +172,6 @@ static inline NSArray *axs_dialmate_filterUnknownPartFollowUpItems(NSArray *item
 }
 
 static NSString *const AxsDialMateUnknownPartKey = @"isHiddenUnknownPart";
-static const char *const AxsDialMatePrefsBadgeStateNotify = "com.axs.dialmate.prefsBadgeState";
+static const char *const AxsDialMatePrefsBadgeStateNotify = "com.nelson.dialmate.prefsBadgeState";
 static const uint64_t AxsDialMatePrefsBadgeStateValidMask = (1ULL << 63);
 static const uint64_t AxsDialMatePrefsBadgeValueMask = 0x7fffffffULL;

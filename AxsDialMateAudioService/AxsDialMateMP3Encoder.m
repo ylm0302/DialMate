@@ -79,7 +79,7 @@ BOOL axs_dialmate_encodeStereoRecordingFromPCM(NSString *downlinkPCMPath,
                                                NSError **error) {
     if (!outputPath.length || sampleRate <= 0) {
         if (error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.encoder" code:1
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.encoder" code:1
                                      userInfo:@{NSLocalizedDescriptionKey: @"无效的输出路径或采样率"}];
         }
         return NO;
@@ -96,7 +96,7 @@ BOOL axs_dialmate_encodeStereoRecordingFromPCM(NSString *downlinkPCMPath,
 
     if (!hasDown && !hasUp) {
         if (error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.encoder" code:2
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.encoder" code:2
                                      userInfo:@{NSLocalizedDescriptionKey: @"未采集到有效音频数据"}];
         }
         return NO;
@@ -108,7 +108,7 @@ BOOL axs_dialmate_encodeStereoRecordingFromPCM(NSString *downlinkPCMPath,
         if (downFP) fclose(downFP);
         if (upFP) fclose(upFP);
         if (error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.encoder" code:3
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.encoder" code:3
                                      userInfo:@{NSLocalizedDescriptionKey: @"无法创建输出录音文件"}];
         }
         return NO;
@@ -206,7 +206,7 @@ BOOL axs_dialmate_encodeStereoRecordingFromPCM(NSString *downlinkPCMPath,
     if (!success || totalFrames == 0) {
         unlink(tmpOut.fileSystemRepresentation);
         if (error && !*error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.encoder" code:4
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.encoder" code:4
                                      userInfo:@{NSLocalizedDescriptionKey: @"立体声音频编码失败"}];
         }
         return NO;
@@ -215,7 +215,7 @@ BOOL axs_dialmate_encodeStereoRecordingFromPCM(NSString *downlinkPCMPath,
     if (rename(tmpOut.fileSystemRepresentation, outputPath.fileSystemRepresentation) != 0) {
         unlink(tmpOut.fileSystemRepresentation);
         if (error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.encoder" code:5
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.encoder" code:5
                                      userInfo:@{NSLocalizedDescriptionKey: @"保存录音文件失败"}];
         }
         return NO;

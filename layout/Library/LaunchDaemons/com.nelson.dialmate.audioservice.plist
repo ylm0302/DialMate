@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>com.axs.dialmate.audioservice</string>
+	<string>com.nelson.dialmate.audioservice</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>/usr/local/bin/AxsDialMateAudioService</string>

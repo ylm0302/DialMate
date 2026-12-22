@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenHomeBar</string>
 			<key>label</key>
@@ -32,7 +32,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenPrivacyDot</string>
 			<key>label</key>
@@ -44,7 +44,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isDockTrans</string>
 			<key>label</key>
@@ -56,7 +56,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHideHomeFolder</string>
 			<key>label</key>
@@ -68,7 +68,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowPageIndicator</string>
 			<key>label</key>
@@ -80,7 +80,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenIconNameAll</string>
 			<key>label</key>
@@ -100,7 +100,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenLockGrabber</string>
 			<key>label</key>
@@ -112,7 +112,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenLockFlashlight</string>
 			<key>label</key>
@@ -124,7 +124,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isHiddenLockCamera</string>
 			<key>label</key>
@@ -136,7 +136,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isDisableNotificationWake</string>
 			<key>label</key>
@@ -148,7 +148,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isZeroWakeAnimation</string>
 			<key>label</key>
@@ -168,7 +168,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isDisableSpotlight</string>
 			<key>label</key>
@@ -180,7 +180,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isDisableAppLibrary</string>
 			<key>label</key>
@@ -200,7 +200,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isFastAnimation</string>
 			<key>label</key>
@@ -216,7 +216,7 @@
 			<key>default</key>
 			<real>2.0</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>animationSpeed</string>
 			<key>label</key>
@@ -236,7 +236,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isFastAnimationNoBounce</string>
 			<key>label</key>
@@ -248,7 +248,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isFastAnimationUIKit</string>
 			<key>label</key>

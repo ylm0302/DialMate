@@ -153,7 +153,7 @@ BOOL axs_dialmate_copySystemCallDirectoryToFolder(NSString **copiedPathOut, NSEr
     NSFileManager *fm = [NSFileManager defaultManager];
     if (![fm isReadableFileAtPath:AxsDialMateSystemCallDirectoryPath]) {
         if (error) {
-            *error = [NSError errorWithDomain:@"com.axs.dialmate.guarddb" code:1
+            *error = [NSError errorWithDomain:@"com.nelson.dialmate.guarddb" code:1
                                     userInfo:@{NSLocalizedDescriptionKey: @"未找到系统 CallDirectory.db 文件"}];
         }
         return NO;
@@ -697,7 +697,7 @@ static dispatch_queue_t axs_dialmate_guardLookupQueue(void) {
     static dispatch_queue_t queue;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        queue = dispatch_queue_create("com.axs.dialmate.guard.lookup", DISPATCH_QUEUE_SERIAL);
+        queue = dispatch_queue_create("com.nelson.dialmate.guard.lookup", DISPATCH_QUEUE_SERIAL);
     });
     return queue;
 }

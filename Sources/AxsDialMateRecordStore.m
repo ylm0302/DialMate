@@ -4,18 +4,18 @@
 #import <sys/stat.h>
 #import <unistd.h>
 
-NSString * const AxsDialMateRecordCmdStartNotify = @"com.axs.dialmate.record.start";
-NSString * const AxsDialMateRecordCmdStopNotify = @"com.axs.dialmate.record.stop";
-NSString * const AxsDialMateRecordCmdToggleNotify = @"com.axs.dialmate.record.toggle";
-NSString * const AxsDialMateRecordToggleFromInCallNotify = @"com.axs.dialmate.record.in-call-toggle";
-NSString * const AxsDialMateRecordCmdPingNotify = @"com.axs.dialmate.record.ping";
-NSString * const AxsDialMateRecordPongNotify = @"com.axs.dialmate.record.pong";
-NSString * const AxsDialMateRecordStateChangedNotify = @"com.axs.dialmate.record.state-changed";
-NSString * const AxsDialMateRecordListChangedNotify = @"com.axs.dialmate.record.list-changed";
-const char * const AxsDialMateRecordStateTokenName = "com.axs.dialmate.record.state";
-NSString * const AxsDialMateSystemCmdUicacheNotify = @"com.axs.dialmate.system.uicache";
-NSString * const AxsDialMateSystemUicacheDoneNotify = @"com.axs.dialmate.system.uicache.done";
-const char * const AxsDialMateSystemUicacheStateTokenName = "com.axs.dialmate.system.uicache.state";
+NSString * const AxsDialMateRecordCmdStartNotify = @"com.nelson.dialmate.record.start";
+NSString * const AxsDialMateRecordCmdStopNotify = @"com.nelson.dialmate.record.stop";
+NSString * const AxsDialMateRecordCmdToggleNotify = @"com.nelson.dialmate.record.toggle";
+NSString * const AxsDialMateRecordToggleFromInCallNotify = @"com.nelson.dialmate.record.in-call-toggle";
+NSString * const AxsDialMateRecordCmdPingNotify = @"com.nelson.dialmate.record.ping";
+NSString * const AxsDialMateRecordPongNotify = @"com.nelson.dialmate.record.pong";
+NSString * const AxsDialMateRecordStateChangedNotify = @"com.nelson.dialmate.record.state-changed";
+NSString * const AxsDialMateRecordListChangedNotify = @"com.nelson.dialmate.record.list-changed";
+const char * const AxsDialMateRecordStateTokenName = "com.nelson.dialmate.record.state";
+NSString * const AxsDialMateSystemCmdUicacheNotify = @"com.nelson.dialmate.system.uicache";
+NSString * const AxsDialMateSystemUicacheDoneNotify = @"com.nelson.dialmate.system.uicache.done";
+const char * const AxsDialMateSystemUicacheStateTokenName = "com.nelson.dialmate.system.uicache.state";
 
 // MobilePhone.app sandbox explicitly grants read-write access to /var/mobile/Media/Recordings/
 static NSString * const AxsDialMateDefaultRecordingsDir = @"/var/mobile/Media/Recordings/DialMate";

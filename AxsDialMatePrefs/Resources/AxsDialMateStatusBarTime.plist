@@ -20,7 +20,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isShowTimeText</string>
 			<key>label</key>
@@ -32,7 +32,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isTimeStandaloneModule</string>
 			<key>label</key>
@@ -44,7 +44,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>isLockScreenShowTime</string>
 			<key>label</key>
@@ -64,7 +64,7 @@
 			<key>default</key>
 			<integer>4</integer>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeFormatPreset</string>
 			<key>validTitles</key>
@@ -90,7 +90,7 @@
 			<key>default</key>
 			<string>{格式=MM/dd N,大小=8.5,换行=1}{格式=HH:mm,大小=13.5,加粗=0.6} {格式=E,大小=9,加粗=0.4}</string>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeFormatParma</string>
 			<key>label</key>
@@ -120,7 +120,7 @@
 			<key>default</key>
 			<integer>1</integer>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeAlignment</string>
 			<key>validTitles</key>
@@ -144,7 +144,7 @@
 			<key>default</key>
 			<real>0</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeLineSpacing</string>
 			<key>label</key>
@@ -162,7 +162,7 @@
 			<key>default</key>
 			<real>0</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeOffsetX</string>
 			<key>label</key>
@@ -180,7 +180,7 @@
 			<key>default</key>
 			<real>0</real>
 			<key>defaults</key>
-			<string>com.axs.dialmate</string>
+			<string>com.nelson.dialmate</string>
 			<key>key</key>
 			<string>timeOffsetY</string>
 			<key>label</key>

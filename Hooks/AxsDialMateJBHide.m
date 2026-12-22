@@ -75,7 +75,7 @@ static NSSet<NSString *> *axs_dialmate_excludedToolBundleIDs(void) {
             @"com.opa334.TrollStore",
             @"com.opa334.TrollStoreLite",
             @"com.ex.substitute",
-            @"com.axs.dialmate",
+            @"com.nelson.dialmate",
         ]];
     });
     return excluded;

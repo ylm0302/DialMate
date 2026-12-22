@@ -6,8 +6,8 @@ case "$1" in
         fi
         ;;
 esac
-for p in /Library/LaunchDaemons/com.axs.dialmate.audioservice.plist \
-         /var/jb/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist; do
+for p in /Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist \
+         /var/jb/Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist; do
     if [ -f "$p" ]; then
         launchctl unload "$p" 2>/dev/null || true
     fi

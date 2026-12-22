@@ -112,7 +112,7 @@ export THEOS=/opt/theos
 
 > 如果本插件对你有帮助，下载前别忘了先到 [GitHub 仓库](https://github.com/ylm0302/DialMate) 点一颗 **Star ⭐** 支持一下！
 
-1. 将 `packages/com.axs.dialmate_*.deb` 通过 Sileo / Zebra 或 `dpkg -i` 安装到越狱设备。
+1. 将 `packages/com.nelson.dialmate_*.deb` 通过 Sileo / Zebra 或 `dpkg -i` 安装到越狱设备。
 2. 安装后执行 `sbreload`（Respring）；安装脚本会自动通过 `launchctl kickstart -k` 重启 `thermalmonitord`、`profiled` 与 `druid`。
 3. 打开「设置 → 来电伴侣」，开启「启用插件」总开关及所需子模块。
 

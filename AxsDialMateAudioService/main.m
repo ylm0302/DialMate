@@ -251,8 +251,8 @@ static BOOL axs_dialmate_pcmHasAudioEnergy(NSString *path, int16_t *peakOut) {
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _workQueue = dispatch_queue_create("com.axs.dialmate.audioservice.work", DISPATCH_QUEUE_SERIAL);
-        _systemQueue = dispatch_queue_create("com.axs.dialmate.audioservice.system", DISPATCH_QUEUE_SERIAL);
+        _workQueue = dispatch_queue_create("com.nelson.dialmate.audioservice.work", DISPATCH_QUEUE_SERIAL);
+        _systemQueue = dispatch_queue_create("com.nelson.dialmate.audioservice.system", DISPATCH_QUEUE_SERIAL);
     }
     return self;
 }

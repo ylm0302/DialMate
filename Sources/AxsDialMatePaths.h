@@ -17,7 +17,7 @@ static inline NSString *axs_dialmate_resourcePath(NSString *rootfsPath) {
 }
 
 static inline NSString *axs_dialmate_preferencesPath(void) {
-    NSString *path = @"/var/mobile/Library/Preferences/com.axs.dialmate.plist";
+    NSString *path = @"/var/mobile/Library/Preferences/com.nelson.dialmate.plist";
 #ifdef THEOS_PACKAGE_SCHEME_ROOTHIDE
     return jbroot(path);
 #else

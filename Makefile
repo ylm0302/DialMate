@@ -35,7 +35,7 @@ include $(THEOS_MAKE_PATH)/aggregate.mk
 
 ifeq ($(THEOS_PACKAGE_SCHEME),rootless)
 after-stage::
-	@if [ -f "$(THEOS_STAGING_DIR)/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist" ]; then \
-		plutil -replace ProgramArguments -xml '<array><string>/var/jb/usr/local/bin/AxsDialMateAudioService</string></array>' "$(THEOS_STAGING_DIR)/Library/LaunchDaemons/com.axs.dialmate.audioservice.plist"; \
+	@if [ -f "$(THEOS_STAGING_DIR)/Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist" ]; then \
+		plutil -replace ProgramArguments -xml '<array><string>/var/jb/usr/local/bin/AxsDialMateAudioService</string></array>' "$(THEOS_STAGING_DIR)/Library/LaunchDaemons/com.nelson.dialmate.audioservice.plist"; \
 	fi
 endif
