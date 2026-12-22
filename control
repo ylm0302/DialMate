@@ -9,5 +9,3 @@ Section: Nelson-Tweaks
 Depends: firmware (>= 16.0), preferenceloader, mobilesubstrate
 Conflicts: com.axs.dialmate, com.axs.dialmate.icbcfix
 Replaces: com.axs.dialmate, com.axs.dialmate.icbcfix
-Icon: https://axs66.github.io/pro/icon/dialmate.png
-Sileodepiction: https://axs66.github.io/pro/sileodepiction/dialmate/js.json
