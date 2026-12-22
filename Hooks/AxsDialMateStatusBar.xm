@@ -164,6 +164,188 @@ static BOOL axs_dialmate_isNativeTimeViewActiveInForeground(UIView *view, UIView
     return YES;
 }
 
+typedef struct {
+    BOOL hasBreadcrumb;
+    BOOL hasSideIndicator;
+    CGFloat safeMinX;
+    CGFloat safeMaxX;
+} AxsDialMateLeadingLayout;
+
+static NSString *axs_dialmate_displayItemIdentifier(id displayItem) {
+    if (!displayItem) return nil;
+    @try {
+        id ident = [displayItem respondsToSelector:@selector(identifier)]
+            ? [displayItem valueForKey:@"identifier"] : nil;
+        if ([ident isKindOfClass:[NSString class]]) return (NSString *)ident;
+        if (ident && [ident respondsToSelector:@selector(string)]) {
+            id str = [ident valueForKey:@"string"];
+            if ([str isKindOfClass:[NSString class]]) return (NSString *)str;
+        }
+        return [ident description];
+    } @catch (NSException *e) {
+        (void)e;
+        return nil;
+    }
+}
+
+static BOOL axs_dialmate_isBreadcrumbIdentifier(NSString *ident, id displayItem) {
+    if (ident.length) {
+        NSString *lower = ident.lowercaseString;
+        if ([lower containsString:@"navigation"] ||
+            [lower containsString:@"breadcrumb"] ||
+            [lower containsString:@"backto"] ||
+            [lower containsString:@"return"]) {
+            return YES;
+        }
+    }
+    NSString *clsName = NSStringFromClass([displayItem class]);
+    if (clsName.length) {
+        NSString *lower = clsName.lowercaseString;
+        if ([lower containsString:@"navigation"] || [lower containsString:@"breadcrumb"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+static BOOL axs_dialmate_isTimeOrPillIdentifier(NSString *ident, id displayItem) {
+    if (displayItem) {
+        NSString *clsName = NSStringFromClass([displayItem class]);
+        if (clsName.length && [clsName.lowercaseString containsString:@"time"]) {
+            return YES;
+        }
+    }
+    if (!ident.length) return NO;
+    NSString *lower = ident.lowercaseString;
+    if ([lower containsString:@"timer"]) return NO;
+    return [lower containsString:@"shorttime"] ||
+           [lower containsString:@"timeentry"] ||
+           [lower containsString:@"pilltime"] ||
+           [lower containsString:@"bartime"] ||
+           [lower containsString:@"pillbackground"] ||
+           [lower hasSuffix:@".time"] ||
+           [lower isEqualToString:@"time"];
+}
+
+static void axs_dialmate_appendDisplayItems(NSMutableOrderedSet *dest, id collection) {
+    if (!dest || !collection) return;
+    if ([collection isKindOfClass:[NSDictionary class]]) {
+        for (id obj in ((NSDictionary *)collection).allValues) {
+            if (obj) [dest addObject:obj];
+        }
+    } else if ([collection respondsToSelector:@selector(countByEnumeratingWithState:objects:count:)]) {
+        // 兼容 NSOrderedSet（iOS 16 _UIStatusBarRegion.displayItems）、NSArray、NSSet。
+        for (id obj in collection) {
+            if (obj) [dest addObject:obj];
+        }
+    }
+}
+
+static void axs_dialmate_restoreStandaloneAlphaIfNeeded(UIView *view) {
+    if (!view || !objc_getAssociatedObject(view, &axs_dialmate_hiddenByStandaloneKey)) return;
+    NSNumber *savedAlpha = objc_getAssociatedObject(view, &axs_dialmate_realAlphaKey);
+    objc_setAssociatedObject(view, &axs_dialmate_hiddenByStandaloneKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(view, &axs_dialmate_realAlphaKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    view.alpha = savedAlpha ? savedAlpha.doubleValue : 1.0;
+}
+
+static AxsDialMateLeadingLayout axs_dialmate_inspectLeadingConflicts(_UIStatusBar *bar,
+                                                                     UIView *fg,
+                                                                     UIView *nativeTimeView,
+                                                                     UIView *overlayTimeView) {
+    CGFloat fgW = CGRectGetWidth(fg.bounds);
+    AxsDialMateLeadingLayout layout;
+    layout.hasBreadcrumb = NO;
+    layout.hasSideIndicator = NO;
+    // 避开刘海屏左上圆角裁切区域（iPhone 12 Pro 等 390pt 机型圆角约 12-14pt）。
+    layout.safeMinX = 12.0;
+    layout.safeMaxX = fmax(layout.safeMinX, fgW * 0.26);
+    if (!bar || !fg || fgW < 10.0) return layout;
+
+    CGRect timeRect = CGRectZero;
+    BOOL hasTimeRect = NO;
+    if (nativeTimeView && [nativeTimeView isDescendantOfView:fg]) {
+        timeRect = [nativeTimeView convertRect:nativeTimeView.bounds toView:fg];
+        hasTimeRect = (CGRectGetWidth(timeRect) > 1.0 && CGRectGetHeight(timeRect) > 1.0);
+    }
+    CGFloat timeMidX = hasTimeRect ? CGRectGetMidX(timeRect) : 48.0;
+
+    NSMutableOrderedSet *displayItems = [NSMutableOrderedSet orderedSet];
+    @try {
+        id regions = [bar respondsToSelector:@selector(regions)] ? [bar valueForKey:@"regions"] : [bar valueForKey:@"_regions"];
+        if ([regions isKindOfClass:[NSDictionary class]]) {
+            [(NSDictionary *)regions enumerateKeysAndObjectsUsingBlock:^(id key, id region, BOOL *stop) {
+                (void)stop;
+                NSString *keyStr = [key isKindOfClass:[NSString class]] ? (NSString *)key : [key description];
+                if (!keyStr.length) return;
+                NSString *lowerKey = keyStr.lowercaseString;
+                if (![lowerKey containsString:@"leading"] && ![lowerKey containsString:@"breadcrumb"]) return;
+                id items = [region respondsToSelector:@selector(displayItems)] ? [region valueForKey:@"displayItems"] : nil;
+                axs_dialmate_appendDisplayItems(displayItems, items);
+                id enabledItems = [region respondsToSelector:@selector(enabledDisplayItems)] ? [region valueForKey:@"enabledDisplayItems"] : nil;
+                axs_dialmate_appendDisplayItems(displayItems, enabledItems);
+            }];
+        }
+    } @catch (NSException *e) {
+        (void)e;
+    }
+
+    // 兜底：遍历 _UIStatusBar.items 下全部 displayItems（兼容定位/专注/VPN/闹钟/返回应用面包屑）。
+    @try {
+        NSDictionary *barItems = [bar respondsToSelector:@selector(items)] ? bar.items : [bar valueForKey:@"_items"];
+        if ([barItems isKindOfClass:[NSDictionary class]]) {
+            for (id item in barItems.allValues) {
+                NSString *clsName = NSStringFromClass([item class]);
+                if (clsName.length && [clsName.lowercaseString containsString:@"timeitem"]) continue;
+                id dItems = [item respondsToSelector:@selector(displayItems)] ? [item valueForKey:@"displayItems"] : nil;
+                axs_dialmate_appendDisplayItems(displayItems, dItems);
+            }
+        }
+    } @catch (NSException *e) {
+        (void)e;
+    }
+
+    for (id displayItem in displayItems) {
+        if (!displayItem) continue;
+        @try {
+            if ([displayItem respondsToSelector:@selector(isEnabled)] && ![displayItem isEnabled]) continue;
+            UIView *v = [displayItem respondsToSelector:@selector(view)] ? [displayItem valueForKey:@"view"] : nil;
+            if (![v isKindOfClass:[UIView class]]) continue;
+            if (v == overlayTimeView || v == nativeTimeView) continue;
+            if (nativeTimeView && ([nativeTimeView isDescendantOfView:v] || [v isDescendantOfView:nativeTimeView])) continue;
+            if (v.hidden || v.alpha <= 0.05 || ![v isDescendantOfView:fg]) continue;
+
+            BOOL ancestorHidden = NO;
+            for (UIView *p = v.superview; p && p != fg; p = p.superview) {
+                if (p.hidden || p.alpha <= 0.05) { ancestorHidden = YES; break; }
+            }
+            if (ancestorHidden) continue;
+
+            CGRect r = [v convertRect:v.bounds toView:fg];
+            if (CGRectGetWidth(r) < 1.0 || CGRectGetHeight(r) < 1.0) continue;
+            if (CGRectGetMinX(r) > fgW * 0.38 || CGRectGetMaxX(r) < 0.0 || CGRectGetMidY(r) > 64.0) continue;
+
+            NSString *ident = axs_dialmate_displayItemIdentifier(displayItem);
+            if (axs_dialmate_isBreadcrumbIdentifier(ident, displayItem)) {
+                layout.hasBreadcrumb = YES;
+                return layout;
+            }
+            if (axs_dialmate_isTimeOrPillIdentifier(ident, displayItem)) continue;
+
+            layout.hasSideIndicator = YES;
+            if (CGRectGetMidX(r) >= timeMidX) {
+                // 定位箭头等图标在时间右侧，安全右边界留出 3pt 呼吸间距。
+                layout.safeMaxX = fmin(layout.safeMaxX, CGRectGetMinX(r) - 3.0);
+            } else {
+                layout.safeMinX = fmax(layout.safeMinX, CGRectGetMaxX(r) + 3.0);
+            }
+        } @catch (NSException *e) {
+            (void)e;
+        }
+    }
+    return layout;
+}
+
 static UIColor *axs_dialmate_resolveConcreteColor(UIColor *color, UITraitCollection *traits) {
     if (!color) return nil;
     UIColor *resolved = traits ? [color resolvedColorWithTraitCollection:traits] : color;
@@ -205,10 +387,12 @@ static UILabel *axs_dialmate_makeForegroundLabel(void) {
 @property (nonatomic) BOOL hasCachedRender;
 @property (nonatomic) NSInteger lastBatMA;
 @property (nonatomic) NSInteger lastBatTemp10;
+@property (nonatomic) BOOL lastCompactMode;
 @property (nonatomic) CGSize lastRenderedSize;
 - (CGSize)axs_dialmate_updateWithSettings:(NSDictionary *)settings
                                   battery:(AxsDialMateBatterySnapshot *)battery
-                                textColor:(UIColor *)textColor;
+                                textColor:(UIColor *)textColor
+                              compactMode:(BOOL)compactMode;
 - (void)axs_dialmate_invalidateRenderCache;
 @end
 
@@ -267,11 +451,12 @@ static UILabel *axs_dialmate_makeForegroundLabel(void) {
 
 - (CGSize)axs_dialmate_updateWithSettings:(NSDictionary *)settings
                                   battery:(AxsDialMateBatterySnapshot *)battery
-                                textColor:(UIColor *)textColor {
+                                textColor:(UIColor *)textColor
+                              compactMode:(BOOL)compactMode {
     UIColor *effectiveColor = textColor ?: UIColor.whiteColor;
     BOOL isLightContent = axs_dialmate_isColorLight(effectiveColor);
-    BOOL isCapsule = axs_dialmate_isCapsuleTimePreset(settings);
-    BOOL needsSeconds = !isCapsule && axs_dialmate_formatNeedsSeconds(axs_dialmate_resolveTimeFormat(settings));
+    BOOL isCapsule = !compactMode && axs_dialmate_isCapsuleTimePreset(settings);
+    BOOL needsSeconds = !compactMode && !isCapsule && axs_dialmate_formatNeedsSeconds(axs_dialmate_resolveTimeFormat(settings));
     NSTimeInterval nowSec = [NSDate date].timeIntervalSince1970;
     long long tickBucket = needsSeconds ? (long long)floor(nowSec) : (long long)floor(nowSec / 60.0);
     NSInteger batMA = battery ? battery.amperageMA : 0;
@@ -282,7 +467,8 @@ static UILabel *axs_dialmate_makeForegroundLabel(void) {
         self.lastTickBucket == tickBucket &&
         self.lastTextColor && [self.lastTextColor isEqual:effectiveColor] &&
         self.lastBatMA == batMA &&
-        self.lastBatTemp10 == batTemp10) {
+        self.lastBatTemp10 == batTemp10 &&
+        self.lastCompactMode == compactMode) {
         return self.lastRenderedSize;
     }
 
@@ -291,6 +477,29 @@ static UILabel *axs_dialmate_makeForegroundLabel(void) {
     self.lastTextColor = effectiveColor;
     self.lastBatMA = batMA;
     self.lastBatTemp10 = batTemp10;
+    self.lastCompactMode = compactMode;
+
+    if (compactMode) {
+        self.capsuleOuterView.hidden = YES;
+        self.richLabel.hidden = NO;
+        NSString *hhmm = nil;
+        axs_dialmate_capsuleWeekdayAndTime([NSDate date], NULL, &hhmm);
+        NSDictionary *attrs = @{
+            NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold],
+            NSForegroundColorAttributeName: effectiveColor,
+        };
+        NSAttributedString *attr = [[NSAttributedString alloc] initWithString:(hhmm ?: @"") attributes:attrs];
+        if (![self.richLabel.attributedText isEqualToAttributedString:attr]) {
+            self.richLabel.attributedText = attr;
+        }
+        CGSize fit = [self.richLabel sizeThatFits:CGSizeMake(80.0, 24.0)];
+        CGFloat w = ceil(fit.width) + 2.0;
+        CGFloat h = MAX(14.0, ceil(fit.height));
+        self.richLabel.frame = CGRectMake(0, 0, w, h);
+        self.lastRenderedSize = CGSizeMake(w, h);
+        self.hasCachedRender = YES;
+        return self.lastRenderedSize;
+    }
 
     if (isCapsule) {
         self.richLabel.hidden = YES;
@@ -1388,8 +1597,13 @@ static void axs_dialmate_syncBatteryShadowPath(UIView *view) {
     CGFloat fgW = CGRectGetWidth(fg.bounds);
 
     // 1. 独立时间模块（直接挂载到 foregroundView，随原生状态栏同帧淡入淡出、打开文件夹自动隐藏）
+    //    出现胶囊或返回上一应用面包屑时让位原生；出现定位箭头等小图标时自动避让 + 等比缩排（>=0.78x），
+    //    仍放不下时自动降级单行 HH:mm 或回退原生，避免重叠压字。
+    AxsDialMateLeadingLayout leadingLayout = (showTimeOverlay && !pillVisible)
+        ? axs_dialmate_inspectLeadingConflicts(bar, fg, nativeTimeView, att.timeView)
+        : (AxsDialMateLeadingLayout){NO, NO, 6.0, fmax(6.0, fgW * 0.30)};
     BOOL lockShow = axs_dialmate_sbBool(settings, @"isLockScreenShowTime");
-    BOOL shouldDisplayTime = showTimeOverlay && !pillVisible &&
+    BOOL shouldDisplayTime = showTimeOverlay && !pillVisible && !leadingLayout.hasBreadcrumb &&
                              !(self.isDeviceLocked && !lockShow) &&
                              (nativeTimeView != nil);
     if (shouldDisplayTime) {
@@ -1404,33 +1618,88 @@ static void axs_dialmate_syncBatteryShadowPath(UIView *view) {
         }
         AxsDialMateBatterySnapshot *battery = axs_dialmate_formatNeedsBattery(axs_dialmate_resolveTimeFormat(settings))
             ? [self axs_dialmate_batteryForSettings:settings] : nil;
-        CGSize sz = [att.timeView axs_dialmate_updateWithSettings:settings battery:battery textColor:statusBarColor];
-        if (sz.width >= 1.0 && sz.height >= 1.0) {
-            double offsetX = axs_dialmate_clampedDouble(settings, @"timeOffsetX", 0.0, -60.0, 120.0);
-            double offsetY = axs_dialmate_clampedDouble(settings, @"timeOffsetY", 0.0, -20.0, 40.0);
-            CGRect rectInFg = [nativeTimeView convertRect:nativeTimeView.bounds toView:fg];
-            BOOL validRect = (CGRectGetWidth(rectInFg) > 1.0 && CGRectGetHeight(rectInFg) > 1.0 &&
-                              CGRectGetMidX(rectInFg) > 8.0 && CGRectGetMidY(rectInFg) > 4.0 &&
-                              CGRectGetMidY(rectInFg) < 60.0);
-            CGFloat centerX = validRect ? CGRectGetMidX(rectInFg) : 52.0;
-            CGFloat centerY = validRect ? CGRectGetMidY(rectInFg) : 23.0;
-            CGFloat x = centerX - sz.width * 0.5 + offsetX;
-            CGFloat y = centerY - sz.height * 0.5 + offsetY;
-            CGFloat clampedX = fmax(6.0, fmin(MAX(6.0, fgW - sz.width - 6.0), x));
+        CGSize sz = [att.timeView axs_dialmate_updateWithSettings:settings battery:battery
+                                                       textColor:statusBarColor compactMode:NO];
+        CGFloat scale = 1.0;
+        BOOL yieldToNative = NO;
+
+        double offsetX = axs_dialmate_clampedDouble(settings, @"timeOffsetX", 0.0, -60.0, 120.0);
+        double offsetY = axs_dialmate_clampedDouble(settings, @"timeOffsetY", 0.0, -20.0, 40.0);
+        CGRect rectInFg = [nativeTimeView convertRect:nativeTimeView.bounds toView:fg];
+        BOOL validRect = (CGRectGetWidth(rectInFg) > 1.0 && CGRectGetHeight(rectInFg) > 1.0 &&
+                          CGRectGetMidX(rectInFg) > 8.0 && CGRectGetMidY(rectInFg) > 4.0 &&
+                          CGRectGetMidY(rectInFg) < 60.0);
+        CGFloat centerX = validRect ? CGRectGetMidX(rectInFg) : 52.0;
+        CGFloat centerY = validRect ? CGRectGetMidY(rectInFg) : 23.0;
+
+        if (sz.width >= 1.0 && sz.height >= 1.0 && leadingLayout.hasSideIndicator) {
+            CGFloat availW = fmax(0.0, leadingLayout.safeMaxX - leadingLayout.safeMinX);
+            if (sz.width <= availW) {
+                scale = 1.0;
+            } else if (availW >= 18.0 && (availW / sz.width) >= 0.78) {
+                scale = availW / sz.width;
+            } else {
+                // 第 3 级：缩排至 0.78x 仍放不下，自动降级为紧凑单行 HH:mm。
+                sz = [att.timeView axs_dialmate_updateWithSettings:settings battery:nil
+                                                         textColor:statusBarColor compactMode:YES];
+                if (sz.width >= 1.0 && sz.width <= availW) {
+                    scale = 1.0;
+                } else if (availW >= 26.0 && sz.width >= 1.0 && (availW / sz.width) >= 0.75) {
+                    scale = availW / sz.width;
+                } else {
+                    yieldToNative = YES;
+                }
+            }
+        }
+
+        if (!yieldToNative && sz.width >= 1.0 && sz.height >= 1.0) {
+            CGFloat effW = sz.width * scale;
+            CGFloat effH = sz.height * scale;
+            CGFloat x;
+            CGFloat y = centerY - effH * 0.5 + offsetY;
+            if (leadingLayout.hasSideIndicator) {
+                CGFloat minX = leadingLayout.safeMinX;
+                CGFloat maxX = fmax(minX, leadingLayout.safeMaxX - effW);
+                // 优先保持靠近原生时间中心，必要时贴靠安全右边界以避开定位箭头且不挤进屏幕圆角。
+                x = fmax(minX, fmin(maxX, centerX - effW * 0.5 + offsetX));
+            } else {
+                x = centerX - effW * 0.5 + offsetX;
+                x = fmax(6.0, fmin(MAX(6.0, fgW - effW - 6.0), x));
+            }
             CGFloat clampedY = fmax(1.0, fmin(60.0, y));
-            CGRect targetFrame = CGRectMake(clampedX, clampedY, sz.width, sz.height);
-            if (!CGRectEqualToRect(att.timeView.frame, targetFrame)) {
-                att.timeView.frame = targetFrame;
+            CGPoint targetCenter = CGPointMake(x + effW * 0.5, clampedY + effH * 0.5);
+            CGRect targetBounds = CGRectMake(0, 0, sz.width, sz.height);
+            CGAffineTransform targetTransform = (fabs(scale - 1.0) < 0.005)
+                ? CGAffineTransformIdentity : CGAffineTransformMakeScale(scale, scale);
+
+            if (!CGAffineTransformEqualToTransform(att.timeView.transform, targetTransform)) {
+                att.timeView.transform = targetTransform;
+            }
+            if (!CGRectEqualToRect(att.timeView.bounds, targetBounds)) {
+                att.timeView.bounds = targetBounds;
+            }
+            if (!CGPointEqualToPoint(att.timeView.center, targetCenter)) {
+                att.timeView.center = targetCenter;
             }
             if (att.timeView.hidden) att.timeView.hidden = NO;
-            if (fg.subviews.lastObject != att.timeView) {
+            if (!leadingLayout.hasSideIndicator && fg.subviews.lastObject != att.timeView) {
                 [fg bringSubviewToFront:att.timeView];
             }
         } else {
             att.timeView.hidden = YES;
+            att.timeView.transform = CGAffineTransformIdentity;
+            if (yieldToNative) {
+                axs_dialmate_restoreStandaloneAlphaIfNeeded(nativeTimeView);
+            }
         }
-    } else if (att.timeView) {
-        att.timeView.hidden = YES;
+    } else {
+        if (att.timeView) {
+            att.timeView.hidden = YES;
+            att.timeView.transform = CGAffineTransformIdentity;
+        }
+        if ((pillVisible || leadingLayout.hasBreadcrumb) && nativeTimeView) {
+            axs_dialmate_restoreStandaloneAlphaIfNeeded(nativeTimeView);
+        }
     }
 
     // 2. 网速模块（直接挂载到 foregroundView，新创建的状态栏立即使用缓存文本避免闪烁）
@@ -1616,7 +1885,14 @@ static void axs_dialmate_syncBatteryShadowPath(UIView *view) {
         view.alpha = savedAlpha ? savedAlpha.doubleValue : 1.0;
     }
 
-    if (!showTime || standalone || ownerIsNonPortrait) {
+    // 若非独立模块（原生模式）且左侧出现定位图标或返回应用面包屑，临时让位原生单行时间，防止撑坏布局。
+    BOOL nativeModeConflict = NO;
+    if (showTime && !standalone && !isPill && !ownerIsNonPortrait && ownerBar && ownerFg) {
+        AxsDialMateLeadingLayout ll = axs_dialmate_inspectLeadingConflicts(ownerBar, ownerFg, view, nil);
+        nativeModeConflict = (ll.hasBreadcrumb || ll.hasSideIndicator);
+    }
+
+    if (!showTime || standalone || ownerIsNonPortrait || nativeModeConflict) {
         UIFont *savedFont = objc_getAssociatedObject(view, &axs_dialmate_savedTimeFontKey);
         NSNumber *savedLines = objc_getAssociatedObject(view, &axs_dialmate_savedTimeLinesKey);
         NSNumber *savedAdjusts = objc_getAssociatedObject(view, &axs_dialmate_savedTimeAdjustsFontKey);
